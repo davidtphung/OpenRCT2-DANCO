@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * The local save store, backed by IndexedDB. Summaries and game states live in two object stores
  * so listing saves never deserialises a game state; the state itself is stored as a JSON string so

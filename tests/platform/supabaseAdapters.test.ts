@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * The Supabase-backed adapters, exercised against the hand-written fake client in helpers.ts.
  * These tests pin down OUR side of the contract: which SDK methods are called with which

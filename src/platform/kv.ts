@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * A minimal synchronous key-value abstraction over `localStorage`. Every platform module that needs
  * small persistent state (session, profile, dev mailbox, dev cloud, leaderboard) takes one of these

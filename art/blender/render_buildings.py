@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 # Powered Land Tycoon: renders every building as an isometric sprite with Blender (Cycles).
 #
 #   blender -b -P art/blender/render_buildings.py -- public/sprites [type ...]

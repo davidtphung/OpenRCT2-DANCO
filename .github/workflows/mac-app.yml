@@ -57,6 +57,6 @@ jobs:
 
             Play in the browser instead: https://poweredlandtycoon.com/
 
-            Educational simulation. Not financial advice. GPL-3.0-or-later.
+            Educational simulation. Not financial advice. © 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
           files: desktop/release/*.dmg
           make_latest: true

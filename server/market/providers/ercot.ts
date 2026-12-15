@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // ERCOT Public API provider: real-time 15-minute settlement point prices for a hub, wholesale only.
 // Needs three env vars (subscription key + the registered user's name and password). An ID token
 // is obtained with the documented ROPC flow and cached until shortly before it expires.

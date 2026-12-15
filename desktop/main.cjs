@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Desktop shell for Powered Land Tycoon. It serves the same web build that runs in the
 // browser from a private app:// origin (module scripts do not load from file://), so
 // saves (IndexedDB) and settings persist between launches. There is no backend in the

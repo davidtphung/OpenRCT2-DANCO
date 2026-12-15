@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // PJM Data Miner 2 provider: real-time hourly zonal LMP, wholesale only. Needs PJM_API_KEY.
 //
 // TERMS: PJM prohibits redistributing Data Miner 2 data without a PJM redistribution licence.

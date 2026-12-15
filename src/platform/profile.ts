@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Player profiles: display name, company name, settings and lifetime stats. The profile is always
  * kept in the local KeyValueStore so the game works offline and for guests; when Supabase is

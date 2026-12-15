@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 # Lays out the cover art from the Blender renders:
 #   art/covers/hero-city.png  (art/blender/render_hero.py, transparent sky)
 #   art/covers/logotype.png   (art/blender/render_logotype.py, transparent)

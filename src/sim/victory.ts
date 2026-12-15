@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Victory points, scenario objectives, end-of-game detection and the post-game
 // report. There are several ways to win (profit, output, reliability, research,
 // clean-energy leadership), and one way for everyone to lose: if the Global

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Base class for live providers: every method is "unsupported" until a subclass overrides it,
 // so each provider file only contains what that source really serves.
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Regression test from the first live CAISO response (2026-12-15): the archive streams its entry,
 // so the local header carries zero sizes (flag bit 3) and the real sizes live in the central directory.
 import { deflateRawSync } from 'node:zlib';

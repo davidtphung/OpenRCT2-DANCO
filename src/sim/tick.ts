@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The fixed-timestep simulation loop. One tick is one game hour. Everything
 // here is deterministic: the same saved state stepped the same number of times
 // always produces the same result.

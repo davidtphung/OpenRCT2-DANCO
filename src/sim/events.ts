@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Event cards: hazards, price shocks, grid faults and the occasional windfall.
 // A card is drawn when the daily market roll is 7; footprint thresholds can
 // also trigger pollution events for everyone.

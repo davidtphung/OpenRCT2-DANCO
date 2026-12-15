@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Play levels. Pro is the full simulation exactly as designed and balanced.
 // Simple keeps every system but softens it: more starting cash, faster permits and
 // construction, gentler disasters and protests, calmer prices, cheaper loans, weaker rivals.

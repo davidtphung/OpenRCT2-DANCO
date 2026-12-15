@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The seeded baseline and its deterministic simulated history (shared browser/server code).
 
 import { describe, expect, it } from 'vitest';

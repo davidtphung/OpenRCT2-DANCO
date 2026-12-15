@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Seeded, serialisable random number generator (mulberry32). All simulation
 // randomness flows through an `Rng` whose single integer of state lives in the
 // saved game, so a save + the same commands always replays identically.

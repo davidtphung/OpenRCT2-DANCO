@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * `createAuth()` picks the auth backend once, from the environment: Supabase Auth when both
  * Supabase variables are set, otherwise the local DEV MODE adapter that logs codes to the console.

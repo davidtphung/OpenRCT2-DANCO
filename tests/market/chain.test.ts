@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The fallback chain: fresh cache -> live providers -> stale cache -> seeded baseline, plus the
 // freshness windows. Uses stub providers and an injected clock; no network.
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Minimal time-zone helpers (Intl only, no dependency). ERCOT publishes Central Prevailing Time
 // and PJM Eastern Prevailing Time; freshness checks need real UTC instants.
 

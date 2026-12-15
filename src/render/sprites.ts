@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Original procedural art. Every building, tree and house is painted from a few
 // isometric primitives (boxes, cylinders, pitched roofs, panels) onto an
 // off-screen canvas and cached. No image files, nothing copied from any other

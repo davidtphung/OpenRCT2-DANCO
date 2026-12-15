@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Minimal ZIP reader for CAISO OASIS "SingleZip" downloads: returns the FIRST entry of an archive.
 // Supports the stored (0) and deflate (8) methods via node:zlib. Not supported, by design:
 // encryption, ZIP64, multi-disk archives. No dependency.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Cloud sync between "devices" (separate IndexedDB databases) that share one simulated cloud:
  * push, pull, fast-forward in both directions, conflict detection and the three resolutions,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Reads the platform configuration from Vite's `import.meta.env` (or an injected source in tests).
  * The app has exactly two backends: when both Supabase variables are present and the URL is a real

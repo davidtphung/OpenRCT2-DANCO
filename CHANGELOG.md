@@ -3,6 +3,14 @@
 All notable changes to Powered Land Tycoon. Newest first. Each entry says what
 works, what is reduced or stubbed, and how to run it.
 
+## 2026-12-15: All rights reserved
+
+- Relicensed from GPL-3.0-or-later to proprietary: Copyright (c) 2026 David T
+  Phung (NLT143 RESEARCH). All rights reserved. `LICENSE` replaced, source
+  headers and `package.json` updated, in-game footer updated. No third-party
+  GPL code is in the game, so the owner can do this; third-party libraries and
+  fonts keep their own (permissive) licences.
+
 ## [0.1.2] - 2026-12-15
 
 ### Levels, music, more live data

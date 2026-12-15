@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Short-lived memo for upstream requests inside one provider. "Latest value" and "history" are
 // read from the same upstream response, and a snapshot asks for both at once: the memo makes
 // that one request instead of two (CAISO OASIS throttles to about one request every 5 seconds).

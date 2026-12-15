@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // "Ask the advisor": answers a player's question with an OpenRouter free model, grounded in the
 // game's rules primer (src/advisor/rules.ts), the codex and a short summary of the player's game.
 // The key (OPENROUTER_API_KEY) lives only in the server's secrets and never reaches the browser.

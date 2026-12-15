@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Leaderboard for Fixed Scenario runs. Real-World mode is driven by live market data, so two runs
  * are never comparable; `submit()` rejects it outright (and the database repeats the rule as a

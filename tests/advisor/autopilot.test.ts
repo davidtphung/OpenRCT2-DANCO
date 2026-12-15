@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The built-in autopilot can run a company on its own: it buys land, connects it, builds earners
 // with cooling, researches, and stays solvent.
 import { describe, expect, it } from 'vitest';

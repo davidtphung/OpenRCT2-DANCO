@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Public types for passwordless email sign-in. The UI talks only to `AuthAdapter`; whether the
  * adapter behind it is the local dev simulation or Supabase Auth is decided once by `createAuth()`

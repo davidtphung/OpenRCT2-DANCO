@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Supplies the seeded baseline (data/regions.json + data/commodities.json) to server code.
 // Two ways in, so the same backend runs on different hosts:
 //  - Node hosts (vite dev/preview, Vercel): read lazily from process.cwd()/data. On Vercel the

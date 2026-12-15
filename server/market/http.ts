@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Upstream HTTP helpers for providers: injectable fetch, hard timeout (AbortController) covering
 // both the request and the body read, and every failure mapped to ProviderUnavailable with a
 // detail that is safe to show to a browser. Request URLs and upstream bodies are never copied

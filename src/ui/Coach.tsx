@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The guided first build for the "Begin here" tutorial. One card at a time: what to do and why, the
 // control to press glows, the camera points at the spot. "Show me" re-points, "Do it for me" performs
 // the step through normal game commands, "Skip tutorial" ends it. Progress is saved with the game

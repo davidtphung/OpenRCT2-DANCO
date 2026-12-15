@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Small dependency-free helpers shared by the platform layer: type narrowing for untrusted JSON,
  * a non-cryptographic string hash, id / digit generators and a few formatting utilities. Nothing

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Shared test helpers for the market-data layer: a fixed clock, a small self-contained seed
 // (so provider contract tests do not depend on edits to data/*.json), a recording fake fetch,
 // and a ZIP builder for the CAISO reader tests.

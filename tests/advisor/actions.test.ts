@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Orders to the Chief of Staff become ordinary, rule-checked game commands.
 import { describe, expect, it } from 'vitest';
 import { parseOrders, runActions, sanitizeActions, splitAiActions } from '../../src/advisor/actions';

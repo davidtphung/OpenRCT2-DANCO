@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Live GPU rental price board from the Vast.ai marketplace (public listing search, no key):
 // median on-demand asking price per GPU-hour for each model, data-centre and consumer cards.
 // Verified live 2026-12-15: B200 $8.44, H200 $4.71, H100 SXM $3.33, A100 SXM4 $0.84, RTX 4090 $0.46.

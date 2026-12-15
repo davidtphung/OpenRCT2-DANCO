@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Every change a firm can make to the world goes through one command object.
 // That keeps the simulation deterministic (state + commands = replay), lets the
 // rival AI and the player share the same rules, and gives undo/redo one place

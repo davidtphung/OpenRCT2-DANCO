@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // GPU rental prices from the Vast.ai marketplace (public listing search, no key). The value is
 // the median on-demand price per GPU-hour across currently rentable offers for one GPU model.
 // It is a marketplace snapshot, not an index: offers come and go, so the note says so.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 # Cover art: an aerial golden-hour view of a powered-land city built from the game's own building
 # models (art/blender/render_buildings.py) plus a downtown of glass towers. Rendered with a
 # perspective camera; scripts/make-covers.py tints it and lays out the CD and game covers.

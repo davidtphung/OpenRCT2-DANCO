@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Cosmetic road traffic, Rush Hour style: cars drive both lanes of the main roads, keeping right.
 // Purely visual (never touches the simulation): positions come from real time and a per-car hash,
 // so nothing is stored. Density follows the town's size and the hour (morning and evening peaks).

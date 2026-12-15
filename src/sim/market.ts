@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The commodities market and the daily "market roll".
 //
 // Prices follow a seeded mean-reverting random walk around a baseline. The

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "POWERED LAND TYCOON - a browser-playable, USA-focused industrial energy tycoon that teaches how electricity works.",
   "type": "module",
-  "license": "GPL-3.0-or-later",
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

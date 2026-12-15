@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 # Powered Land Tycoon app icon: an isometric parcel of powered land (grass over layered earth)
 # with a data hall, a wind turbine, solar panels and trees, and a bold glowing gold lightning
 # bolt rising from its centre. Same camera angle and light as the building sprites.

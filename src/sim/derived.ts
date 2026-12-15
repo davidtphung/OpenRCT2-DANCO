@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Per-firm aggregates that are a pure function of the saved state (which
 // buildings are running, which techs are researched, which parcels are owned).
 // They are cached and rebuilt only when `touch(state)` bumps the revision, so

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Contract tests for EIAProvider against SYNTHETIC fixtures shaped like the documented EIA API v2
 // responses (see fixtures/README.md). They check request construction and parsing, not the live API.
 

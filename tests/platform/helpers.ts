@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Shared fixtures for the platform tests: a controllable clock, deterministic digit / id
  * generators, sample save data, and an in-memory stand-in for the parts of the supabase-js client

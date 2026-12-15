@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Synthesised sound effects (Web Audio). No audio files: every sound is a few
 // oscillators and an envelope, so all audio in the game is original.
 

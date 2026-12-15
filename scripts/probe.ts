@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Balance probe: runs a headless game with rival AIs only and prints how the
 // economy, grid and footprint evolve. Usage: npx vite-node scripts/probe.ts [region] [years] [seed]
 import { avgReliability, derived, netWorth, newGame, region, seedBaseline, stepTick, type GameState } from '../src/sim';

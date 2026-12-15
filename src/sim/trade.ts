@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Firm-to-firm dealing: offers and counter-offers of goods, cash and power,
 // embargoes, alliances and the footprint pact. Rival firms judge every offer
 // with the same deterministic valuation, coloured by personality and by how

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // M1 / M7 acceptance: deterministic map and simulation, placement rules, undo/redo, save round trip.
 import { describe, expect, it } from 'vitest';
 import { BAL, BState, MAP_SIZE, REGIONS, Tile, applyCommand, bdef, canBuild, hashState, loadState, newGame, region, saveState, seedBaseline, stepTick } from '../../src/sim';

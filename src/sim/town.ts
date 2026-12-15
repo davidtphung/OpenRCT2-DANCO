@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The town starts as a village and grows into a city over the years, the way city-builders do.
 // Growth needs reliable power, jobs (operating plants, halls and factories) and goodwill; blackouts
 // shrink it and a critical footprint slows it. Its electricity demand grows with it, so the market

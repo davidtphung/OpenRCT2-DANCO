@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Refuses a dist/ that is not a production build: the hosted sign-in (Supabase) and the market
 // backend must be compiled in, otherwise players get the demo sign-in and OFFLINE market data.
 // Run before publishing: npm run verify:dist

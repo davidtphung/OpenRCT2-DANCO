@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The in-game news log. Entries are part of the saved state so the feed
 // survives a reload; the UI turns new entries into toasts and sounds.
 

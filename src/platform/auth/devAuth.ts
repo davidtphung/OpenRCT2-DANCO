@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * DEV MODE auth adapter, used whenever the Supabase variables are missing. It simulates the whole
  * passwordless flow inside a KeyValueStore: no email is sent; the 6-digit code and the magic link

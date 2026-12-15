@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Wires the platform layer (login, saves, sync, profile, leaderboard) to the
 // game. One instance per page load. With no keys configured everything runs in
 // dev mode against local storage.

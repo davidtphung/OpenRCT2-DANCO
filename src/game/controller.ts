@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Glue between the simulation, the renderer and the UI. Runs the fixed-timestep
 // loop (the sim advances in whole ticks; the renderer draws every frame), sends
 // player commands into the sim, and turns sim events into feedback (sound,

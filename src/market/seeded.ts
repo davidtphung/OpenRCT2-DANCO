@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Seeded (OFFLINE, simulated) market baseline: parses data/regions.json + data/commodities.json
 // and builds the `isLive: false` DataPoints and the deterministic simulated history.
 //

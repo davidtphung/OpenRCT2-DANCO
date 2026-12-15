@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 # Town buildings, trees and rocks as one-tile sprites, rendered with the same camera, light and
 # 2:1 projection as the building sprites (art/blender/render_buildings.py), so they drop into the
 # map in place of the procedural drawings. Each sprite includes its own lot (lawn, driveway,

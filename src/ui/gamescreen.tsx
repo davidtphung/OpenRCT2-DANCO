@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The in-game screen: the map canvas with mouse, touch and keyboard input, the
 // top bar, build palette, inspector, advisor, toasts and tutorial. All changes
 // to the game go through `game.exec(command)`.
@@ -684,10 +684,13 @@ function tradeoffs(def: BuildingDef): string[] {
   if (def.cooling) out.push(`cools ${def.cooling.mwt} MW of heat${def.cooling.waterPerMWh > 0 ? ', uses water' : ', no water'}`);
   if (def.substationMW) out.push(`connects up to ${def.substationMW} MW`);
   if (def.mw && !def.hall) out.push(`draws ${def.mw} MW`);
-  if (def.process) {
+  if (def.capture) out.push(`removes ${def.capture} t CO2/day`);
+  else if (def.desal) out.push(`makes ${def.desal} acre-ft/day of fresh water`);
+  else if (def.process) {
     const outs = Object.keys(def.process.outputs).map((k) => (k === '@yield' ? "the parcel's resource" : (COMMODITY[k]?.name ?? k)));
-    out.push(`makes ${outs.join(', ')}`);
+    if (outs.length) out.push(`makes ${outs.join(', ')}`);
   }
+  if (def.service) out.push(`+${def.opinion} opinion, town grows faster`);
   if (def.quantum) out.push(`earns ${money(def.quantum.revenueDay)}/day, fragile`);
   out.push(`${def.w}×${def.h} tiles`);
   return out;

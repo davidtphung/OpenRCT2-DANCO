@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // SeededProvider: the always-available, clearly labelled baseline at the end of the chain.
 
 import { describe, expect, it } from 'vitest';

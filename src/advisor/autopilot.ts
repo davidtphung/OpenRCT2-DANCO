@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Autopilot: the Chief of Staff runs the company. Every week of game time it looks at the business
 // and takes the most useful next step, through the same rule-checked commands a player uses. The
 // built-in strategy needs no network; when the AI Chief of Staff is connected it can plan instead

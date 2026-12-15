@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The regional power grid. Every game hour all generators (the region's
 // existing fleet plus every firm's plants) offer their available output at
 // marginal cost, the cheapest offers are dispatched until demand is met, and

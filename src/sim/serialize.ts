@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Converts the game state to and from plain JSON (typed arrays become base64
 // strings) for saves, export/import and determinism checks.
 

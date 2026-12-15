@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * The cloud side of the save system. `CloudSaveStore` is the small per-user contract the sync
  * engine needs. `createDevCloudStore` is a simulated remote kept in a KeyValueStore namespace

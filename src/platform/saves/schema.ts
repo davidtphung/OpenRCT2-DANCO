@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * The save file format. A `SaveEnvelope` wraps the simulation's opaque `state` with everything the
  * platform needs without understanding the game: ownership, a `schemaVersion` for migrations, and

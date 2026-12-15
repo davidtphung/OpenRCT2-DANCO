@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Supabase Edge Function `send-email` (Deno). Sends one of the game's three transactional emails
  * through the Resend HTTP API. Security model: (1) the caller must present a valid Supabase user

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // CAISO OASIS provider (no key): day-ahead hourly LMP for a hub/node, wholesale only.
 // OASIS answers with a ZIP holding one CSV; see ../zip.ts for the reader.
 //

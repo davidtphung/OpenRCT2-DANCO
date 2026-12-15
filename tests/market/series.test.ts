@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Badge rules and the pure time-series maths (period parsing, trends, seasonality).
 
 import { describe, expect, it } from 'vitest';

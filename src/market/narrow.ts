@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Tiny defensive narrowing helpers for untrusted JSON (upstream API payloads, seed files,
 // /api/market responses). Pure: shared by browser and server code.
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Cloud saves on Supabase Postgres: one row per (user_id, id) in the `saves` table defined in
  * supabase/schema.sql, with the envelope split into a small `summary` jsonb (everything except the

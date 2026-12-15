@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Rival firms. Each has a personality (fossil-heavy, nuclear-first,
 // renewables-first, opportunist) that shapes which land it wants, which plants
 // it builds, what it researches and how it deals. Rivals use the same commands

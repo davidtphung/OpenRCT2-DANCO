@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // In-memory TTL cache with an injectable clock. Expired entries are KEPT so the fallback chain
 // can serve them as stale data when a refresh fails.
 //

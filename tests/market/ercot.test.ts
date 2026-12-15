@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Contract tests for ErcotProvider against SYNTHETIC fixtures shaped like the documented sign-in
 // and NP6-905-CD responses (see fixtures/README.md). Not a test of the live API.
 

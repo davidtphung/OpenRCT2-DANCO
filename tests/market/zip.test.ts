@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Round trip for the minimal single-entry ZIP reader used by the CAISO provider.
 // The archives are built in the test with node:zlib (see buildZip in helpers.ts).
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Browser market-data client. The game never calls data APIs directly: it asks our own backend
 // (GET /api/market/snapshot) and, if that fails for ANY reason (offline, static hosting without
 // the function, timeout, bad JSON), falls back to the seeded baseline bundled with the game and

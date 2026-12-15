@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Runs the Supabase adapters through the REAL @supabase/supabase-js client (loaded by the same
  * lazy import the app uses) against a tiny local HTTP server that imitates the Supabase Auth

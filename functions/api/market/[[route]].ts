@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Cloudflare Pages Function: serves /api/market/* with the same handler Vercel and the dev
 // server use. Cloudflare has no file system, so the seed data is bundled here.
 import regions from '../../../data/regions.json';

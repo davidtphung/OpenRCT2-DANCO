@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Pure time-series helpers shared by browser and server: period parsing, trend and
 // seasonality maths. No I/O and no wall clock: every function is a pure function of its inputs.
 

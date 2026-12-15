@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Contract tests for CaisoProvider against a SYNTHETIC CSV shaped like an OASIS PRC_LMP (DAM)
 // download (see fixtures/README.md), zipped in the test. Not a test of the live API.
 

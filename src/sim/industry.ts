@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Industry: everything that uses power to make money. Data halls (IT load,
 // cooling, thermal trips, tenants and SLAs), process plants (mines and
 // factories that turn inputs into goods) and quantum labs (tiny load, huge

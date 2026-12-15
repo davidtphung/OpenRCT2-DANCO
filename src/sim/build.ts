@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Building rules: where things may be placed, what they cost (cash plus a bill
 // of materials priced at today's commodity market), permitting, construction,
 // demolition, private roads, and undo/redo. The player and the rival firms go

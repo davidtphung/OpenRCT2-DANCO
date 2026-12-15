@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Builds the provider list, cache and fallback chain ONCE per environment and reuses them across
 // requests, so the in-memory cache survives between requests of a warm process. Keys are read
 // from env vars here and nowhere else; they are handed only to the provider that needs them.

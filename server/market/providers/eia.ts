@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // EIA API v2 provider: state retail electricity prices (monthly), balancing-authority generation
 // mix (hourly) and the commodity series that data/commodities.json marks `live.provider: 'eia'`.
 // EIA does not publish wholesale LMPs: getWholesalePrice stays unsupported.

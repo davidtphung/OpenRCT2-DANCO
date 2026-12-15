@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The Chief of Staff can act on the CEO's orders. A small, safe verb set is turned into ordinary game
 // commands (the same ones clicks send), so every rule still applies: cash, permits, placement. Orders
 // come from plain-language prompts (parsed here, no network) or from the AI's ACTIONS line, and are
@@ -18,6 +18,9 @@ export type AgentAction =
   | { do: 'ppa'; mw: number; months: number }
   | { do: 'loan'; amount: number }
   | { do: 'water_deal'; qty?: number; years?: number }
+  | { do: 'ccs'; on: boolean }
+  | { do: 'pact' }
+  | { do: 'community'; amount: number }
   | { do: 'open'; window: string };
 
 const WINDOWS = ['land', 'power', 'finance', 'market', 'trade', 'research', 'ops', 'town', 'goals', 'learn', 'system'];
@@ -44,6 +47,12 @@ export function describeAction(a: AgentAction): string {
       return `Open the ${a.window} window`;
     case 'water_deal':
       return `Offer the town a water supply deal${a.qty ? ` of ${a.qty} acre-feet a day` : ''} for ${a.years ?? 10} years`;
+    case 'ccs':
+      return a.on ? 'Switch on carbon capture at your fossil plants' : 'Switch off carbon capture';
+    case 'pact':
+      return 'Propose a footprint pact to every firm (cut plant emissions 30% for two years)';
+    case 'community':
+      return `Fund ${money(a.amount)} of housing, parks and schools`;
   }
 }
 
@@ -169,6 +178,15 @@ export function sanitizeActions(raw: unknown): AgentAction[] {
       case 'water_deal':
         out.push({ do: 'water_deal', qty: Number(o['qty']) > 0 ? Number(o['qty']) : undefined, years: Math.max(1, Math.min(20, Number(o['years']) || 10)) });
         break;
+      case 'ccs':
+        out.push({ do: 'ccs', on: o['on'] !== false });
+        break;
+      case 'pact':
+        out.push({ do: 'pact' });
+        break;
+      case 'community':
+        if (Number(o['amount']) > 0) out.push({ do: 'community', amount: Math.min(50e6, Number(o['amount'])) });
+        break;
     }
   }
   return out;
@@ -260,6 +278,21 @@ export function runActions(game: Game, actions: AgentAction[], openWin?: (id: st
         openWin?.(a.window);
         add(true, `Opened ${a.window}.`);
         break;
+      case 'ccs': {
+        const r = game.exec({ t: 'ccs', firm: 0, on: a.on }, true);
+        add(r.ok, r.msg || (a.on ? 'Carbon capture is on.' : 'Carbon capture is off.'));
+        break;
+      }
+      case 'pact': {
+        const r = game.exec({ t: 'pact', firm: 0 }, true);
+        add(r.ok, r.msg || 'Pact proposed.');
+        break;
+      }
+      case 'community': {
+        const r = game.exec({ t: 'community', firm: 0, amount: a.amount }, true);
+        add(r.ok, r.msg || `Funded ${money(a.amount)} of town projects.`);
+        break;
+      }
       case 'water_deal': {
         const made = derived(s)[0]?.desalAF ?? 0;
         const r = game.exec({ t: 'waterDeal', firm: 0, qtyDay: a.qty ?? Math.floor(made * 0.8), months: (a.years ?? 10) * 12 }, true);
@@ -280,5 +313,6 @@ using only these verbs (they are shown to the CEO for approval, then run through
 {"do":"data_center","size":"air"|"liquid"|"gpu"}  (substation if needed + hall + cooling)
 {"do":"research","tech":"<tech id>"}  tech ids: ${TECHS.map((t) => t.id).join(', ')}
 {"do":"water_deal","qty":40,"years":10}  (sell desalinated water to the town)
+{"do":"ccs","on":true}  (carbon capture on fossil plants, after research)   {"do":"pact"}  (footprint pact)   {"do":"community","amount":5000000}
 {"do":"speed","speed":0-3}   {"do":"run","days":30}   {"do":"ppa","mw":50,"months":24}   {"do":"loan","amount":50000000}   {"do":"open","window":"power"}
 Never invent other verbs. Leave the ACTIONS line out for questions.`;

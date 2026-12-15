@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * The save API the game UI uses: manual slots, rotating autosaves, load with migration, and JSON
  * export / import. Every write goes to the local store first (IndexedDB); the cloud is only ever

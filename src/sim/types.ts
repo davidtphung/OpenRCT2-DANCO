@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Type definitions for the whole simulation. The game state is plain data
 // (numbers, strings, arrays, typed arrays) so it can be saved, hashed and
 // replayed. Nothing in here touches the DOM or the clock.

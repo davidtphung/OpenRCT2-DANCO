@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Small reusable UI pieces: draggable windows, tabs, glossary tooltips, meters and canvas charts.
 
 import type { ComponentChildren } from 'preact';

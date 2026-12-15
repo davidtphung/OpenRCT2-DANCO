@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * The three transactional emails (welcome, site incident, weekly report) as pure functions from
  * data to subject + plain text + HTML. Templates describe content as plain strings and a single

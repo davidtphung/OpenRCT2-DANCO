@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Live conditions that move power prices, for a map region:
 //  - temperature now, from the National Weather Service hourly forecast (no key, public domain);
 //  - share of US nuclear capacity offline today, from EIA's nuclear outages data (EIA key).

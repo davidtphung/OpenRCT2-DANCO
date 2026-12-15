@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Captures the README screenshots from a running preview server (npm run build && npm run preview).
 // Usage: node scripts/capture.mjs [baseUrl]
 import { chromium } from '@playwright/test';

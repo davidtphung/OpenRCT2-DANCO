@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Feature-flagged transactional email: the flag-off no-op, the dev-mode outbox, guest and
  * recipient rules, HTML escaping in the templates, the Supabase path against a fake client, and a

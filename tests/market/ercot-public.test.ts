@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Parser test from the layout of ERCOT's public real-time page (checked live 2026-12-15).
 import { describe, expect, it } from 'vitest';
 import { parseErcotPublic } from '../../server/market/providers/ercotPublic';

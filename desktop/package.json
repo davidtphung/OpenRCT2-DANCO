@@ -7,7 +7,7 @@
     "name": "David T Phung",
     "url": "https://x.com/davidtphung"
   },
-  "license": "GPL-3.0-or-later",
+  "license": "UNLICENSED",
   "main": "main.cjs",
   "scripts": {
     "sync": "node -e \"const fs=require('fs');fs.rmSync('app',{recursive:true,force:true});fs.cpSync('../dist','app',{recursive:true})\"",
@@ -22,7 +22,7 @@
   "build": {
     "appId": "com.poweredlandtycoon.app",
     "productName": "Powered Land Tycoon",
-    "copyright": "Copyright \u00a9 2026 NLT143 RESEARCH. Created by David T Phung, 12/14/2026. GPL-3.0-or-later.",
+    "copyright": "Copyright \u00a9 2026 David T Phung (NLT143 RESEARCH). All rights reserved.",
     "files": [
       "main.cjs",
       "app/**"

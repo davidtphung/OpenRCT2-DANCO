@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // New-game setup: generate the map, seat the firms, build the regional fleet,
 // calibrate prices to the market baseline and initialise the shared footprint.
 

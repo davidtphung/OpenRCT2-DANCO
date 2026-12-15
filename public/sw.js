@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Service worker: makes the game installable and playable offline.
 // - The page itself is fetched from the network first, revalidated (so updates arrive), falling back to cache.
 // - Hashed assets are served from cache once fetched.
 // - /api/ requests are never cached here: the game already falls back to seed data when offline.
-const CACHE = 'powered-land-v4';
+const CACHE = 'powered-land-v5';
 const SHELL = ['./', './index.html', './favicon-64.png', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -44,19 +44,31 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+  const save = (res) => {
+    if (res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(req, copy));
+    }
+    return res;
+  };
+  // Data files (sprite lists, manifests): network first, so new buildings and tracks appear at once.
+  if (url.pathname.endsWith('.json') || url.pathname.endsWith('.webmanifest')) {
+    event.respondWith(fetch(req, { cache: 'no-cache' }).then(save).catch(() => caches.match(req, { ignoreVary: true }).then((hit) => hit || Response.error())));
+    return;
+  }
+  // Hashed build files never change: cache first. Art and music keep their names when they are
+  // improved, so they are served from cache and refreshed in the background for the next visit.
+  const hashed = url.pathname.includes('/assets/');
   event.respondWith(
     // ignoreVary: scripts are requested with an Origin header, the precache copy without one.
-    caches.match(req, { ignoreVary: true }).then(
-      (hit) =>
-        hit ||
-        fetch(req).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
-          }
-          return res;
-        }),
-    ),
+    caches.match(req, { ignoreVary: true }).then((hit) => {
+      const net = fetch(req).then(save);
+      if (hit) {
+        if (!hashed) net.catch(() => undefined);
+        return hit;
+      }
+      return net;
+    }),
   );
 });
 

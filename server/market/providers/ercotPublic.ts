@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // ERCOT real-time settlement point prices from ERCOT's public web display (no account, no key).
 // The page is an HTML table of today's 15-minute intervals with one column per hub and load zone.
 // Used when the keyed ERCOT Public API is not configured. Verified live 2026-12-15.

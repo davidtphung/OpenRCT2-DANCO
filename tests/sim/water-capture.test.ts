@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Direct air capture lowers the Global Footprint; desalination water can be sold to the town.
 import { describe, expect, it } from 'vitest';
 import { applyCommand, BState, derived, minBid, newGame, opinionParts, PARCEL_SIZE, canBuild, region, seedBaseline, stepTicks, waterDeal, type GameState } from '../../src/sim';

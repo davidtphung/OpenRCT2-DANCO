@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // HTTP handler for /api/market/* (Web Fetch API: Request in, Response out). Mounted by
 // api/market.ts on Vercel and by vite.config.ts in `vite dev` / `vite preview`.
 // GET only. Every answer is JSON; data answers carry a CDN cache header; no answer carries a key.

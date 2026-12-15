@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 import { describe, expect, it } from 'vitest';
 import { askAdvisor, AdvisorError } from '../../server/market/advisor';
 import { handleMarketRequest } from '../../server/market/handler';

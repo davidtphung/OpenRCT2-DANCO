@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Leaderboard: Real-World mode is rejected, entries are validated, ranking is VP desc then net
  * worth desc then fewer days, the local board persists, and (against a fake Supabase client) runs

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Lazily creates the one shared Supabase client. `@supabase/supabase-js` is loaded with a dynamic
  * import so it lands in its own chunk and is never downloaded in dev mode. Auth, cloud saves,

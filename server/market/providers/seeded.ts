@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // SeededProvider: the always-available last link of the fallback chain. Serves the ILLUSTRATIVE
 // baseline from data/regions.json and data/commodities.json with `isLive: false`, and a
 // deterministic simulated history. All numbers come from the shared pure code in

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The speaker button is a master mute: it must silence the soundtrack, not only sound effects.
 import { describe, expect, it, vi } from 'vitest';
 

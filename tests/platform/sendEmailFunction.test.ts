@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Request handling of the `send-email` Edge Function, run in Node with a fake `fetch` standing in
  * for Supabase Auth and Resend. Covers the rules that matter for abuse: a valid user JWT is

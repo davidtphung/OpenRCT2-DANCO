@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Browser client: seeded/fixed snapshots, fetchSnapshot's fall-back-never-reject contract,
 // the snapshot badge, and agreement between the offline snapshot and the server's seeded answer.
 

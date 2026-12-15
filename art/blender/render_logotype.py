@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 # The 3D logotype: "POWERED LAND" in International Klein Blue over a big gold "TYCOON", extruded
 # deep like building blocks, with a fine window-grid on the letter faces. Font: Archivo Black (OFL,
 # art/fonts). Rendered on a transparent background for scripts/make-covers.py.

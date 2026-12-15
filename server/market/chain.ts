@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The fallback chain. For every request, in this order:
 //   1. a fresh cache hit of live data;
 //   2. the live providers in priority order (first success wins and is cached);

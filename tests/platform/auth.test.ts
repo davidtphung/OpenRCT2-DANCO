@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * DEV MODE passwordless auth: the full request -> verify flow, every failure branch (wrong code,
  * expiry, attempt limit, rate limit, superseded code), magic links, identity stability, session

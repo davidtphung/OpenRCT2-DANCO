@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Click-to-fix for alert badges: what is wrong with a building, why, and one-click fixes that go through
 // normal game commands (so every rule, price and permit still applies).
 

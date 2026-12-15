@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Company finance: the monthly ledger, net worth, loans, interest, property tax,
 // the nuclear decommissioning fund and bankruptcy.
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * The small foundations: environment parsing (dev mode vs Supabase, the email flag), the
  * KeyValueStore implementations (including the localStorage wrapper and its fallback), and the

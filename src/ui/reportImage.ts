@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // "Save as image": draws the post-game report as a shareable 1200 x 1600 card (cover art header,
 // outcome, key stats, victory-point breakdown, standings, energy mix, branding) and saves it:
 // the share sheet on phones (save to Photos), a PNG download elsewhere.

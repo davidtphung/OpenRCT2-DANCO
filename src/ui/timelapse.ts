@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Timelapse recorder. While recording, the map is captured every few game hours (game time, so the
 // play speed does not matter), keeping at most MAX_FRAMES by thinning older frames evenly. A clip of
 // 30 seconds to 4 minutes is then rendered to video with a soundtrack song, cutting from frame to

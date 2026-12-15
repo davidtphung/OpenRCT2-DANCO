@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The Chief of Staff: a built-in analyst that does the math on the player's business with the game's
 // own formulas: what a project costs at today's material prices, how long permits and construction
 // take, what it earns, payback and NPV, what contracts are worth, how the company is doing, and what the

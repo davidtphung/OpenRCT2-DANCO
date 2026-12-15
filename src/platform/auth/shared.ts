@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Pieces both auth adapters share: storage keys, the change emitter behind `onAuthChange`, the
  * local guest identity, magic-link URL parsing and the address-bar clean-up that follows a consumed

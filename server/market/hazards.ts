@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Live natural-hazard signals for a map region, from two free US government feeds (no keys,
 // public domain): National Weather Service active alerts at the region's coordinates, and USGS
 // earthquakes nearby in the last week. Each is mapped to one of the game's event cards.

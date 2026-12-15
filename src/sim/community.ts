@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The shared environment and the neighbours: the Global Footprint meter, the
 // local pollution and land-value overlays, and public opinion of each firm.
 //

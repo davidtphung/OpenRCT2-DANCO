@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Optional transactional email, behind the VITE_FEATURE_EMAILS flag. With the flag off `send()`
  * does nothing at all. With the flag on in DEV MODE nothing leaves the browser: the rendered email

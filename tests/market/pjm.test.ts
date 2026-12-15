@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Contract tests for PjmProvider against a SYNTHETIC fixture shaped like the documented
 // Data Miner 2 rt_hrl_lmps response (see fixtures/README.md). Not a test of the live API.
 

@@ -152,7 +152,10 @@ Publisher: NLT143 RESEARCH. Author: [David T Phung](https://x.com/davidtphung). 
 
 ## Licence
 
-GPL-3.0-or-later. Original code, art and audio. This repository's `develop`
+Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved. See
+`LICENSE`. No permission is granted to copy, modify or distribute this game or
+its code, art or music without written permission. Third-party libraries and
+fonts keep their own licences (`docs/THIRD_PARTY.md`). This repository's `develop`
 branch is an unmodified fork of OpenRCT2; the game lives on the `powered-land`
 branch and shares no files with it. RollerCoaster Tycoon, SimCity and Catan are
 trademarks of their owners and are not used in this game.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // M2-M5 and M9 acceptance: grid dispatch, energy mix trade-offs, footprint, economy, market, trading, rivals, industry.
 import { describe, expect, it } from 'vitest';
 import { BAL, BState, COMMODITIES, FUELS, bdef, buildReport, derived, drillOdds, evaluateOffer, ledgerExpenses, ledgerRevenue, loanLimit, netWorth, opinionParts, permitDaysFor, region, solarFactor, type Building, type GameState } from '../../src/sim';

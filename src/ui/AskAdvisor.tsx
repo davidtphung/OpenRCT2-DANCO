@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The Chief of Staff. One-tap briefings (company, projects, contracts, markets, best investments) and a
 // "Run the numbers" memo for any building, all computed in the browser with the game's own formulas.
 // Questions get an exact built-in answer when the game knows the numbers (NUMBERS), a rules answer
@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ACTION_GUIDE, describeAction, parseOrders, runActions, splitAiActions, type AgentAction } from '../advisor/actions';
 import { autopilotTurn, reserve, type AutoStep } from '../advisor/autopilot';
+import { playbookFor } from '../advisor/playbooks';
 import { assetsText, bestBets, chiefAnswer, chiefBriefing, contractsText, findBuildingType, investmentMemo, marketsText, memoText, money, projectsText, returnsText } from '../advisor/chief';
 import type { Game } from '../game/controller';
 import { FAQ, faqAnswer } from '../advisor/rules';
@@ -152,6 +153,14 @@ export function AskAdvisor(props: { state: GameState; game: Game; onOpen: (id: s
     if (!text) return;
     setQ('');
     const s = props.state;
+    // Goals ("fix the global footprint") get a diagnosis, a game plan and orders to carry it out.
+    const play = numbers ? null : playbookFor(s, text);
+    if (play) {
+      const turn: Turn = { q: text, numbers: `GAME PLAN: ${play.goal}\n${play.plan}`, actions: play.actions.length ? play.actions : undefined };
+      push(turn);
+      if (auto && play.actions.length) setTimeout(() => run(turn), 0);
+      return;
+    }
     // Orders ("build a data center and speed up") become game actions, no AI needed.
     const orders = numbers ? null : parseOrders(s, text);
     if (orders) {

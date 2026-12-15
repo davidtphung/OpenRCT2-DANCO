@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Typed failure a provider throws when it cannot serve a request, so the fallback chain can move
 // on to the next source. Providers never return made-up numbers: they return real data or throw.
 

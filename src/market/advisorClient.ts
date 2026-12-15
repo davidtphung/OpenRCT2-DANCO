@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Browser side of "Ask the advisor": talks to /api/market/advisor on the market backend.
 
 import { defaultMarketBase } from './client';

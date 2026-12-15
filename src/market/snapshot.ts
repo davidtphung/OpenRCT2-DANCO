@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Pure assembly of a MarketSnapshot from its parts: derives carbon intensity from the grid mix
 // and the 7/30/365-day trends from the histories. Shared by the server (`/api/market/snapshot`)
 // and the browser (offline seeded snapshot) so both produce the same shape and numbers.

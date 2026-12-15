@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // How the game actually works, written from the simulation code (src/sim). Shared by the AI
 // advisor's prompt (server/market/advisor.ts) and the built-in answers below, which work offline
 // and with no AI configured. Keep in step with the rules in src/sim when they change.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Supabase Edge Function entry for the market backend. Bundled into
 // supabase/functions/api/market.js by `npm run build:edge`, so Deno never sees our
 // Node-style `.js` import paths. Serves the same routes as /api/market/* on other hosts.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 # Builds every app icon from the Blender render (art/logo/logo-object.png, made by
 # art/blender/render_logo.py): the object on an International Klein Blue (IKB, #002FA7)
 # squircle tile with a soft glow and highlight.

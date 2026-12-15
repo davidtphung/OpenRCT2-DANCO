@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 # The "money shot" for covers and the landing page: a miniature planet-island city. A cluster of
 # towers on a curved grass cap over the ocean, ringed by a highway, the game's own energy and
 # data-centre buildings, bridges out to sea, helicopters and a blimp. Original models throughout.

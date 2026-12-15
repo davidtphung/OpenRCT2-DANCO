@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // A compact, plain-text summary of the player's game for the AI advisor (no personal data).
 
 import { BState, bdef, dateLabel, region as regionOf, scenario as scenarioOf, townLabel, townSize, type GameState } from '../sim';

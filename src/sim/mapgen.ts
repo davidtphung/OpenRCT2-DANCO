@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Deterministic region map generation. The map is a square county laid out on a
 // section-line road grid: every 8th row and column is a public road, and the
 // 7x7 blocks between them are parcels. Each parcel is "powered land" with its

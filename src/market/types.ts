@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Shared market-data types for the browser client and the /api/market backend.
 // Pure types plus two tiny pure helpers: no I/O, no Node APIs, no path aliases
 // (server code imports this file through a relative `.js` path).

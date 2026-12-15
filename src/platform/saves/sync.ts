@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Two-way sync between the local store and a cloud store, per user. The rules, per save id:
  * local only -> push; cloud only -> pull; identical (same rev and updatedAt) -> nothing; local

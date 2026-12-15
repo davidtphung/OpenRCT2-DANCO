@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Seamless procedural ground textures (grass, sand, asphalt), grey around mid-tone so they can be
 // overlaid on any base colour. Generated once from a fixed seed, so every visit looks the same.
 

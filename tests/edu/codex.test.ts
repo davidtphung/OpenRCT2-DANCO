@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // M8 acceptance: every educational claim is sourced or flagged simplified, and every codex link in the game resolves.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 import { applyCommand, newGame, region, seedBaseline, stepTick, type CmdResult, type Command, type GameState } from '../../src/sim';
 
 export function game(regionId = 'ohio', scenarioId = 'open-charter', seed = 42): GameState {

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // HTTP handler for /api/market/*: every route with no keys (all seeded, OFFLINE) and with keys
 // against SYNTHETIC upstream fixtures; validation; cache headers; and the guarantee that no
 // configured secret ever appears in a response.

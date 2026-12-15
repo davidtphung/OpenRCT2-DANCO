@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The Chief of Staff's numbers must come from the game's own formulas.
 import { describe, expect, it } from 'vitest';
 import { bestBets, buildTimeline, chiefAnswer, chiefBriefing, findBuildingType, investmentMemo, memoText, projects } from '../../src/advisor/chief';

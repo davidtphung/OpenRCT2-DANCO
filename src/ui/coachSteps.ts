@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The guided first build ("Begin here"). Each step says what to do, which control to highlight,
 // where to point the camera, when it is done, and how to do it for the player if they are stuck.
 // Actions go through the same commands as clicks (game.exec), so nothing here bypasses the rules.

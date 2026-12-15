@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Full-page screens outside the game map: sign-in, main menu, new-game setup
 // (scenario, region, market mode) and the post-game report.
 
@@ -191,7 +191,7 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
           <a href="https://x.com/davidtphung" target="_blank" rel="noopener noreferrer">
             David T Phung
           </a>
-          . Licensed GPL-3.0-or-later. Original art and music.
+          . © 2026 David T Phung. All rights reserved. Original art and music.
         </div>
       </footer>
     </main>
@@ -288,7 +288,7 @@ export function MenuScreen(props: {
           <a href="https://x.com/davidtphung" target="_blank" rel="noopener noreferrer" data-testid="author-link">
             David T Phung
           </a>
-          , 12/14/2026. {DISCLAIMER} Licensed GPL-3.0-or-later. Original art and audio.
+          , 12/14/2026. {DISCLAIMER} © 2026 David T Phung. All rights reserved. Original art and audio.
         </p>
       </div>
     </main>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Public surface of the platform layer: environment, key-value storage, passwordless email auth,
  * the save system (local store, migrations, cloud stores, sync), player profiles, feature-flagged

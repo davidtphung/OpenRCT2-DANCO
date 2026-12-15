@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // The app shell: sign in -> load profile and latest save -> main menu ->
 // new game or load -> play -> report. Also owns autosave and cloud sync.
 

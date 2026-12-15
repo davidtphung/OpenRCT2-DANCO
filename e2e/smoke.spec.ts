@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Smoke test for the whole loop in a real browser: sign in with the dev code, start a game,
 // buy land, build, run the clock, save, reload the page and continue from the save.
 import { expect, test, type Page } from '@playwright/test';

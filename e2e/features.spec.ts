@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Browser checks for the newer features: the "Begin here" walkthrough, the Chief of Staff's numbers
 // and orders, the trade offer preview, the master mute, the Save button and the credit line.
 import { expect, test, type Page } from '@playwright/test';

@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-3.0-or-later
+-- Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 --
 -- Powered Land Tycoon: Supabase schema for profiles, cloud saves and the leaderboard.
 -- Run once in the Supabase SQL editor (or `supabase db push`). Safe to re-run.

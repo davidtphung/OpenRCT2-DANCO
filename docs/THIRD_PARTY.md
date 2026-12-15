@@ -6,9 +6,11 @@ This file records which third-party works were studied for Powered Land Tycoon, 
 
 ## 1. Project licence
 
-Powered Land Tycoon is free software licensed under the GNU General Public License, version 3 or (at your option) any later version. SPDX identifier: `GPL-3.0-or-later`. This matches the `"license"` field in `package.json`.
+Powered Land Tycoon is proprietary: Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved. See `LICENSE` at the repository root; `package.json` says `"license": "UNLICENSED"` (npm's marker for software that is not licensed for reuse), and every source file carries the copyright line.
 
-To do before any distribution: the repository has no `COPYING` or `LICENSE` file yet (checked 2026-12-15). Add the full GPL version 3 text at the repository root and put an SPDX header (`// SPDX-License-Identifier: GPL-3.0-or-later`) in our own source files.
+History: until 2026-12-15 the project was published under GPL-3.0-or-later. The owner relicensed it on 2026-12-15. This was possible because the game contains no code copied or adapted from GPL projects (section 3): OpenRCT2 and Micropolis were studied for ideas and algorithms only, which copyright does not protect. Copies obtained while the GPL applied keep the GPL for those copies.
+
+Keep it that way: no GPL or other copyleft code may be copied or adapted into this project, because that would oblige the project to be released under that licence.
 
 ## 2. Third-party works studied
 

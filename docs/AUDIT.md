@@ -47,7 +47,9 @@ Consequences of the decision:
 - The game lives on an **orphan branch, `powered-land`**, in the same repository.
   It shares no files with `develop`, so `/docs` and `/data` mean the game's own
   folders rather than OpenRCT2's.
-- The project is licensed **GPL-3.0-or-later** because it was designed by studying
+- Update 2026-12-15: the owner relicensed the game as proprietary (all rights
+  reserved, see `LICENSE`), as the next point anticipated.
+- The project was first licensed **GPL-3.0-or-later** because it was designed by studying
   GPL code and lives in a GPL repository. No GPL code was copied (see
   `docs/THIRD_PARTY.md`), so the owner could relicense their own original work
   later if they wished.

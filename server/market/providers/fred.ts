@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // FRED (Federal Reserve Bank of St. Louis) provider: the optional commodities source. Serves the
 // symbols that data/commodities.json marks `live.provider: 'fred'` (mostly monthly IMF benchmark
 // series). When an entry has a `proxy` text it is copied into the DataPoint note.

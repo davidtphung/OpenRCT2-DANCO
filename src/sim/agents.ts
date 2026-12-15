@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Trucks: simple agents that path along the road network (breadth-first search
 // over road tiles) between the edge of the map and a site. Materials trucks
 // gate construction: a site cannot finish until its deliveries arrive, so a

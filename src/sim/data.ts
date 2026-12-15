@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Typed access to the editable JSON data in /data. Everything in those files is
 // ILLUSTRATIVE seed data (see docs/DATA_SOURCES.md).
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Isometric projection maths and colour helpers shared by the renderer and the
 // sprite painter. Classic 2:1 diamond tiles; the viewer looks from the south.
 

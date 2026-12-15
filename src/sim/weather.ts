@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Calendar helpers and a small deterministic weather model: outdoor temperature,
 // solar, wind and hydro availability by hour and season. These are simplified
 // teaching curves (see codex: capacity-factor, duck-curve), not meteorology.

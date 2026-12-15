@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 /**
  * Save-format migrations. Each `Migration` upgrades an envelope exactly one schema version
  * (N -> N+1) and may rewrite both the envelope fields and the simulation `state` inside it.

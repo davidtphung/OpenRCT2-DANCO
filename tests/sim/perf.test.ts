@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // M10 acceptance: the simulation keeps far ahead of real time with 1000+ buildings on the map.
 import { describe, expect, it } from 'vitest';
 import { BState, bdef, stepTick } from '../../src/sim';

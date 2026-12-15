@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Rec button + "Make timelapse video" dialog. See timelapse.ts for capture and beat-synced rendering.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
