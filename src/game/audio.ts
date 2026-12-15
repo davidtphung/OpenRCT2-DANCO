@@ -218,6 +218,13 @@ function current(): HTMLAudioElement | null {
   return decks[active] ?? null;
 }
 
+/** What the soundtrack player is doing right now (for diagnostics). */
+export function musicState(): { on: boolean; muted: boolean; track: string; src: string; paused: boolean; volume: number; time: number; switching: boolean; decks: number } {
+  const d = current();
+  return { on: musicOn, muted, track: nowPlaying, src: d?.src ?? '', paused: d?.paused ?? true, volume: d?.volume ?? 0, time: d?.currentTime ?? 0, switching, decks: decks.length };
+}
+if (typeof window !== 'undefined') (window as unknown as { __pltMusic?: unknown }).__pltMusic = musicState;
+
 export function currentTrack(): string {
   return musicOn ? nowPlaying : '';
 }

@@ -98,6 +98,7 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
             <label for="email">
               <b>Sign in with your email</b>
               <div class="dim">No password. {env.authMode === 'supabase' ? 'We email you a 6-digit code.' : 'We send a one-time code.'}</div>
+              <div class="dim privacy-note">Signed-in players share anonymous gameplay stats (time played, features used, outcomes) to help improve the game. No names or emails; switch it off any time in System.</div>
             </label>
             <input id="email" type="email" required autocomplete="email" placeholder="you@example.com" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} />
             <button class="btn primary" type="submit" disabled={busy || !email}>

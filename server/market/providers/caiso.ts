@@ -49,6 +49,17 @@ export const CAISO_API = {
 
 const DAY_MS = 86_400_000;
 
+/** OASIS refuses anonymous clients that ask more than about once every 5 seconds: queue our calls. */
+const OASIS_GAP_MS = 5_500;
+let nextOasisSlot = 0;
+async function oasisTurn(now: () => number, wait: (ms: number) => Promise<void>): Promise<void> {
+  const t = now();
+  const at = Math.max(t, nextOasisSlot);
+  nextOasisSlot = at + OASIS_GAP_MS;
+  if (at > t) await wait(at - t);
+}
+const realWait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
 const pad = (n: number): string => String(n).padStart(2, '0');
 
 /** 'YYYYMMDDTHH:mm-0000' in UTC, the OASIS datetime format. */
@@ -156,9 +167,23 @@ export class CaisoProvider extends BaseProvider {
       q.set('enddatetime', oasisDateTime(end));
       q.set('version', rt.version);
       q.set('resultformat', CAISO_API.resultFormat);
-      const zip = await requestBytes(this.id, this.http, url.toString());
-      return this.parse(zip, node);
+      return this.fetchParsed(url.toString(), node);
     });
+  }
+
+  /** Throttled OASIS download with one retry (a throttled or reset request usually works next turn). */
+  private async fetchParsed(url: string, node: string): Promise<Interval[]> {
+    const wait = this.deps.now === Date.now ? realWait : async () => undefined;
+    for (let attempt = 0; ; attempt++) {
+      await oasisTurn(this.deps.now, wait);
+      try {
+        return this.parse(await requestBytes(this.id, this.http, url), node);
+      } catch (err) {
+        // A malformed reply is a real answer; only dropped or refused connections are worth a retry.
+        const reason = (err as { reason?: string }).reason;
+        if (attempt >= 1 || reason === 'malformed' || reason === 'timeout') throw err;
+      }
+    }
   }
 
   /** The day's LMP intervals for the region's node, oldest first. */
@@ -180,8 +205,7 @@ export class CaisoProvider extends BaseProvider {
       q.set('enddatetime', oasisDateTime(start + DAY_MS));
       q.set('version', CAISO_API.version);
       q.set('resultformat', CAISO_API.resultFormat);
-      const zip = await requestBytes(this.id, this.http, url.toString());
-      return this.parse(zip, node);
+      return this.fetchParsed(url.toString(), node);
     });
   }
 

@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ACTION_GUIDE, describeAction, parseOrders, runActions, splitAiActions, type AgentAction } from '../advisor/actions';
 import { autopilotTurn, reserve, type AutoStep } from '../advisor/autopilot';
 import { playbookFor } from '../advisor/playbooks';
+import { track } from '../platform/telemetry';
 import { assetsText, bestBets, chiefAnswer, chiefBriefing, contractsText, findBuildingType, investmentMemo, marketsText, memoText, money, projectsText, returnsText } from '../advisor/chief';
 import type { Game } from '../game/controller';
 import { FAQ, faqAnswer } from '../advisor/rules';
@@ -157,6 +158,7 @@ export function AskAdvisor(props: { state: GameState; game: Game; onOpen: (id: s
     const text = question.trim();
     if (!text) return;
     setQ('');
+    track('chief', { kind: numbers ? 'brief' : 'ask', ai: !!ai });
     const s = props.state;
     // Goals ("fix the global footprint") get a diagnosis, a game plan and orders to carry it out.
     const play = numbers ? null : playbookFor(s, text);
@@ -240,6 +242,7 @@ export function AskAdvisor(props: { state: GameState; game: Game; onOpen: (id: s
                 data-testid={m === 'autopilot' ? 'autopilot-toggle' : 'advisor-mode'}
                 onClick={() => {
                   pilotOn = m === 'autopilot';
+                  track('chief_mode', { mode: m });
                   setPilot(pilotOn);
                   lastTurn.current = -1;
                   if (pilotOn && props.game.speed === 0) props.game.setSpeed(2);

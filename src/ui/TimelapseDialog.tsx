@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import type { RefObject } from 'preact';
 import { TRACKS, currentTrackIndex, isMusicOn, isMuted, trackLength } from '../game/audio';
+import { track as trackEvent } from '../platform/telemetry';
 import { CLIP_LENGTHS, TimelapseRecorder, planCuts, renderTimelapse, shareOrDownload, videoType, type FrameStats } from './timelapse';
 
 const recorder = new TimelapseRecorder();
@@ -78,6 +79,7 @@ function TimelapseDialog(props: { title: string; onClose: () => void }) {
   const span = frames.length ? `${frames[0]!.date} to ${frames[frames.length - 1]!.date}` : '';
 
   const make = async () => {
+    trackEvent('timelapse', { seconds, frames: frames.length });
     setPhase('render');
     setProgress(0);
     abort.current = new AbortController();

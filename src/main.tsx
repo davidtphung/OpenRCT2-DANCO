@@ -7,6 +7,7 @@ import '@fontsource-variable/plus-jakarta-sans';
 import './ui/styles.css';
 import { preloadRenderedScenery, preloadRenderedSprites } from './render/sprites';
 import { autoStartMusic } from './game/audio';
+import { trackErrors } from './platform/telemetry';
 
 const scale = Number(localStorage.getItem('plt.uiScale') ?? '1');
 if (scale > 0) document.documentElement.style.setProperty('--ui', String(scale));
@@ -17,6 +18,7 @@ void preloadRenderedSprites();
 void preloadRenderedScenery();
 // The soundtrack plays from the start (after the first click if the browser requires one).
 autoStartMusic();
+trackErrors();
 
 // Installable and playable offline: register the service worker on real deployments
 // (not in dev, where it would cache stale modules, and not inside the desktop app).

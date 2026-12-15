@@ -57,6 +57,7 @@ import type { Game } from '../game/controller';
 import { money, mw, pct, price, qty, signedPct } from './fmt';
 import { RateCard, SaveList } from './screens';
 import { auth, loadGame, saves, snapshots, sync } from './session';
+import { setTelemetryOn, telemetryOn } from '../platform/telemetry';
 import { BadgeTag, Bar, DispatchChart, LineChart, Meter, Spark, Term, Win } from './widgets';
 
 export type WinId = 'land' | 'power' | 'finance' | 'market' | 'trade' | 'research' | 'ops' | 'town' | 'goals' | 'learn' | 'system';
@@ -1520,6 +1521,10 @@ function SystemWin(props: WP & { onSave: (kind: 'auto' | 'manual') => Promise<vo
   };
   return (
     <Win title="Save and settings" onClose={props.onClose} width={640} id="system">
+      <label class="row" style={{ gap: '6px', margin: '6px 0' }}>
+        <input type="checkbox" checked={telemetryOn()} onChange={(e) => setTelemetryOn((e.target as HTMLInputElement).checked)} data-testid="telemetry" />
+        Share anonymous gameplay stats to help improve the game (no names or emails)
+      </label>
       <div class="row" style={{ marginBottom: '8px' }}>
         <button
           class="btn primary"

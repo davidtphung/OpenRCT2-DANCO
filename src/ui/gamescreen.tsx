@@ -6,6 +6,7 @@
 import { AskAdvisor, isAutopilotOn } from './AskAdvisor';
 import { TimelapseControls } from './TimelapseDialog';
 import { Coach, COACH_DONE } from './Coach';
+import { track } from '../platform/telemetry';
 import { diagnose } from './diagnose';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
@@ -111,6 +112,7 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
   const [advisorOpen, setAdvisorOpen] = useState(false);
   // On phones a window fills the screen, so show one at a time and fold the HUD away.
   const toggleWin = (id: WinId) => {
+    track('window', { id });
     if (small) {
       setMore(false);
       setOpen((o) => (o.includes(id) ? [] : [id]));
@@ -343,6 +345,9 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
 
   // ---- guided first build ("Begin here")
   const coachOn = !!scen.tutorial && s.tutorialStep < COACH_DONE;
+  useEffect(() => {
+    if (scen.tutorial) track('tutorial', { step: s.tutorialStep });
+  }, [s.tutorialStep]);
 
   const monthNet = ledgerRevenue(firm.ledger) - ledgerExpenses(firm.ledger);
   const fp = s.footprint.value;
@@ -517,6 +522,7 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
               gas: s.market.prices['gas'] ?? 0,
               gpu: s.market.prices['gpu'] ?? 0,
               data: s.cfg.baseline.mode === 'fixed' ? 'FIXED' : (s.cfg.baseline.provenance.overall?.badge ?? 'OFFLINE'),
+              ...economyStats(s),
             }}
           />
           <button
@@ -1049,3 +1055,32 @@ function Advisor(props: { state: GameState; game: Game; onOpen: (id: WinId) => v
   );
 }
 
+
+/** Compute, chips, factory output, local GDP and jobs for the timelapse status strip. */
+function economyStats(s: GameState): { computeMW: number; chips: string; goods: string; gdp: number; jobs: number } {
+  const all = derived(s);
+  const d = all[0]!;
+  const gpuMW = d.halls.filter((b) => bdef(b.type).hall!.class === 'gpu').reduce((a, b) => a + bdef(b.type).hall!.itMW, 0);
+  const otherMW = d.hallCap.air + d.hallCap.liquid;
+  const computeMW = gpuMW + otherMW;
+  // About 1.4 kW of IT per accelerator (chip, host and network) and 0.6 kW per CPU server.
+  const gpus = Math.round((gpuMW * 1000) / 1.4);
+  const servers = Math.round((otherMW * 1000) / 0.6);
+  const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `${n}`);
+  const chips = gpus > 0 ? `≈ ${k(gpus)} GPUs${servers ? ` + ${k(servers)} servers` : ''}` : servers > 0 ? `≈ ${k(servers)} servers` : 'none yet';
+  const perDay = new Map<string, number>();
+  for (const b of d.procs) {
+    const def = bdef(b.type);
+    for (const [sym, q] of Object.entries(def.process!.outputs)) {
+      const name = sym === '@yield' ? (s.parcels[b.parcel]?.yield ?? 'ore') : sym;
+      perDay.set(name, (perDay.get(name) ?? 0) + q * Math.max(0, b.eff) * (sym === '@yield' ? 3 * (s.parcels[b.parcel]?.yieldQty ?? 0) : 1));
+    }
+  }
+  const goods = [...perDay].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, q]) => `${q >= 100 ? Math.round(q).toLocaleString('en-US') : q.toFixed(1)} ${COMMODITY[n]?.tradeUnit ?? ''} ${COMMODITY[n]?.name ?? n}/day`.replace('  ', ' ')).join(', ') || 'none yet';
+  // Local economy (estimate): every firm's revenue over the last month, annualized, plus the town's own
+  // economy, which scales with its size.
+  const firmsYear = s.firms.reduce((a, f) => a + (f.history[f.history.length - 1]?.revenue ?? 0) * 12, 0);
+  const townYear = (s.town?.size ?? 1) * 4e9;
+  const jobs = all.reduce((a, x) => a + x.workers, 0) + Math.round((s.town?.size ?? 1) * 18000);
+  return { computeMW, chips, goods, gdp: firmsYear + townYear, jobs };
+}

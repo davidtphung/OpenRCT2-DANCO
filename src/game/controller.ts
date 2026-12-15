@@ -4,6 +4,7 @@
 // player commands into the sim, and turns sim events into feedback (sound,
 // particles, toasts). It never changes game state except through commands.
 
+import { track } from '../platform/telemetry';
 import { applyCommand, bdef, stepTick, type CmdResult, type Command, type GameState, type LogEntry } from '../sim';
 import type { Renderer } from '../render/renderer';
 import { sfx } from './audio';
@@ -84,6 +85,7 @@ export class Game {
   /** Send a player command into the simulation and give feedback. */
   exec(cmd: Command, quiet = false): CmdResult {
     const res = applyCommand(this.state, cmd);
+    if (res.ok && cmd.t !== 'tutorial') track(cmd.t === 'build' ? 'build' : 'cmd', cmd.t === 'build' ? { type: cmd.type, day: Math.floor(this.state.tick / 24) } : { t: cmd.t });
     if (!quiet) {
       if (!res.ok) {
         sfx('error');

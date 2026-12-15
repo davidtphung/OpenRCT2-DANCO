@@ -8,7 +8,9 @@ import { REGION, SCENARIO, dateLabel, newGame, scenario as scenarioOf } from '..
 import { Game } from '../game/controller';
 import { money } from './fmt';
 import { GameScreen } from './gamescreen';
+import { AdminScreen } from './AdminScreen';
 import { LoginScreen, MenuScreen, NewGameScreen, ReportScreen, type NewGameChoice } from './screens';
+import { setTelemetryUser, track } from '../platform/telemetry';
 import { auth, baselineFor, emails, loadGame, profiles, refreshLiveData, saveGame, saves, sync } from './session';
 
 type Phase = 'boot' | 'login' | 'menu' | 'setup' | 'game' | 'report';
@@ -34,6 +36,12 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const gameRef = useRef<Game | null>(null);
+  const [adminView, setAdminView] = useState(() => typeof location !== 'undefined' && location.hash === '#admin');
+  useEffect(() => {
+    const on = () => setAdminView(location.hash === '#admin');
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
   const saveIdRef = useRef<string | undefined>(undefined);
   const [, bump] = useState(0);
 
@@ -56,6 +64,8 @@ export function App() {
 
   const enter = async (u: AuthUser) => {
     setUser(u);
+    setTelemetryUser(!u.isGuest);
+    track('session_start', { w: window.innerWidth, h: window.innerHeight, touch: matchMedia('(pointer: coarse)').matches });
     const p = await profiles.load(u).catch(() => null);
     setProfile(p);
     await refresh(u);
@@ -131,6 +141,38 @@ export function App() {
     };
   }, [phase, gameRef.current]);
 
+  // Playtime heartbeat (only while the tab is visible) and a checkpoint every 30 game days.
+  useEffect(() => {
+    if (phase !== 'game') return;
+    let lastCheckpoint = -1;
+    const id = window.setInterval(() => {
+      const g = gameRef.current;
+      if (!g || document.visibilityState !== 'visible') return;
+      const st = g.state;
+      const day = Math.floor(st.tick / 24);
+      track('play', { sec: 60, day, speed: g.speed });
+      const cp = Math.floor(day / 30);
+      if (cp !== lastCheckpoint) {
+        lastCheckpoint = cp;
+        const f = st.firms[0]!;
+        track('checkpoint', {
+          day,
+          cash: Math.round(f.cash),
+          vp: f.vp.total,
+          opinion: Math.round(f.opinion),
+          footprint: Math.round(st.footprint.value),
+          town: Math.round((st.town?.size ?? 1) * 100),
+          load: Math.round(f.live.loadMW),
+          gen: Math.round(f.live.genMW),
+          buildings: st.buildings.filter((b) => b.firm === 0).length,
+          region: st.cfg.regionId,
+          level: st.cfg.level ?? 'pro',
+        });
+      }
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [phase]);
+
   const persist = async (kind: 'auto' | 'manual') => {
     const g = gameRef.current;
     if (!g || !user) return;
@@ -165,6 +207,7 @@ export function App() {
     try {
       const { baseline } = await baselineFor(c.regionId, c.mode);
       const state = newGame({ seed: c.seed, regionId: c.regionId, scenarioId: c.scenarioId, companyName: c.companyName, baseline, level: c.level });
+      track('game_start', { scenario: c.scenarioId, region: c.regionId, mode: c.mode, level: c.level, live: baseline.provenance.overall?.badge ?? 'OFFLINE' });
       saveIdRef.current = undefined;
       if (profile) {
         const next = { ...profile, companyName: c.companyName, stats: { ...profile.stats, gamesStarted: profile.stats.gamesStarted + 1 } };
@@ -182,6 +225,7 @@ export function App() {
   const load = async (id: string) => {
     try {
       const state = await loadGame(id);
+      track('game_load', { scenario: state.cfg.scenarioId, region: state.cfg.regionId, day: Math.floor(state.tick / 24) });
       saveIdRef.current = list.find((s) => s.id === id)?.kind === 'manual' ? id : undefined;
       play(new Game(state));
       // A Real-World game picks up today's live prices when it is continued.
@@ -213,6 +257,8 @@ export function App() {
 
   if (phase === 'boot') return <main class="page"><div class="card">Loading…</div></main>;
   if (phase === 'login' || !user) return <LoginScreen onSignedIn={(u) => void enter(u)} />;
+  // Private metrics dashboard: poweredlandtycoon.com/#admin (data readable only by admin accounts).
+  if (adminView) return <AdminScreen onExit={() => { history.replaceState(null, '', location.pathname); setAdminView(false); }} />;
   const game = gameRef.current;
   return (
     <>
@@ -254,7 +300,11 @@ export function App() {
         />
       )}
       {phase === 'setup' && <NewGameScreen kind={setupKind} initial={initial} defaultCompany={profile?.companyName || 'Brightline Power'} busy={busy} onStart={(c) => void start(c)} onBack={() => setPhase('menu')} />}
-      {phase === 'game' && game && <GameScreen key={game.state.cfg.seed + ':' + game.state.cfg.scenarioId} game={game} onMenu={() => void toMenu()} onReport={() => setPhase('report')} onSave={persist} userLabel={user.isGuest ? 'a guest' : user.email} />}
+      {phase === 'game' && game && <GameScreen key={game.state.cfg.seed + ':' + game.state.cfg.scenarioId} game={game} onMenu={() => void toMenu()} onReport={() => {
+            const st = game.state;
+            track('game_end', { outcome: st.outcome.status, day: Math.floor(st.tick / 24), vp: st.firms[0]?.vp.total ?? 0, scenario: st.cfg.scenarioId, region: st.cfg.regionId });
+            setPhase('report');
+          }} onSave={persist} userLabel={user.isGuest ? 'a guest' : user.email} />}
       {phase === 'report' && game && (
         <ReportScreen
           state={game.state}

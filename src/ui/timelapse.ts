@@ -27,6 +27,14 @@ export interface FrameStats {
   gas: number;
   gpu: number;
   data: string;
+  /** Data-center IT capacity running, MW, and an estimate of the chips in it. */
+  computeMW?: number;
+  chips?: string;
+  /** What the company's factories and mines turn out, per day (short text). */
+  goods?: string;
+  /** Local economy, annualized dollars (estimate), and jobs. */
+  gdp?: number;
+  jobs?: number;
 }
 
 export interface TimelapseFrame {
@@ -291,7 +299,14 @@ export async function renderTimelapse(o: RenderOptions): Promise<{ blob: Blob; e
     const intro = Math.max(beat * 4, 2);
     card(t < intro ? 1 : 1 - (t - intro) / 0.5, o.title, o.subtitle);
     const endStart = o.seconds - 3;
-    card(t > endStart ? Math.min(1, (t - endStart) / 0.6) : 0, 'POWERED LAND TYCOON', `poweredlandtycoon.com  ·  ♪ ${song.title}`);
+    const endA = t > endStart ? Math.min(1, (t - endStart) / 0.6) : 0;
+    card(endA, 'POWERED LAND TYCOON', `poweredlandtycoon.com  ·  ♪ ${song.title}`);
+    if (endA > 0) {
+      g.save();
+      g.globalAlpha = endA;
+      drawCredit(g, W, H, o.portrait, true);
+      g.restore();
+    } else if (t > intro) drawCredit(g, W, H, o.portrait);
   };
 
   await new Promise<void>((resolve) => {
@@ -359,7 +374,7 @@ function drawStats(g: CanvasRenderingContext2D, frames: TimelapseFrame[], i: num
   const st = frames[i]?.stats;
   if (!st) return;
   const font = '"Plus Jakarta Sans Variable", system-ui, sans-serif';
-  const stripH = Math.round(H * (portrait ? 0.075 : 0.12));
+  const stripH = Math.round(H * (portrait ? 0.1 : 0.165));
   g.save();
   g.fillStyle = 'rgba(8,18,40,0.78)';
   g.fillRect(0, 0, W, stripH);
@@ -372,8 +387,13 @@ function drawStats(g: CanvasRenderingContext2D, frames: TimelapseFrame[], i: num
     ['Opinion', `${st.opinion.toFixed(0)}`],
     ['Footprint', `${st.footprint.toFixed(0)}`],
     ['Gas', `$${st.gas.toFixed(2)}`],
-    ['GPU', `$${st.gpu.toFixed(2)}/hr`],
+    ['GPU rent', `$${st.gpu.toFixed(2)}/hr`],
     ['Data', st.data],
+    ['Compute', `${(st.computeMW ?? 0).toFixed(0)} MW IT`],
+    ['Chips (est.)', st.chips ?? '–'],
+    ['Factory output', st.goods ?? '–'],
+    ['Local GDP (est.)', st.gdp ? `${money(st.gdp)}/yr${gdpGrowth(frames, i)}` : '–'],
+    ['Jobs', st.jobs ? Math.round(st.jobs).toLocaleString('en-US') : '–'],
   ];
   const cols = 5;
   const rows = Math.ceil(chips.length / cols);
@@ -397,6 +417,7 @@ function drawStats(g: CanvasRenderingContext2D, frames: TimelapseFrame[], i: num
   const series: [string, (f: FrameStats) => number, string, (v: number) => string][] = [
     ['Power price', (f) => f.price, '#ffd166', (v) => `$${v.toFixed(0)}`],
     ['Cash', (f) => f.cash, '#7ee0b0', money],
+    ['Local GDP (est.)', (f) => f.gdp ?? NaN, '#9fb8ff', money],
   ];
   for (const [label, pickV, color, fmt] of series) {
     const vals = frames.slice(0, i + 1).map((f) => (f.stats ? pickV(f.stats) : NaN)).filter((v) => Number.isFinite(v));
@@ -422,5 +443,55 @@ function drawStats(g: CanvasRenderingContext2D, frames: TimelapseFrame[], i: num
     }
     y0 += chh + Math.round(H * 0.012);
   }
+  g.restore();
+}
+
+function gdpGrowth(frames: TimelapseFrame[], i: number): string {
+  const first = frames.find((f) => (f.stats?.gdp ?? 0) > 0)?.stats?.gdp ?? 0;
+  const now = frames[i]?.stats?.gdp ?? 0;
+  if (!first || !now || i === 0) return '';
+  const g = (now / first - 1) * 100;
+  return ` (${g >= 0 ? '+' : ''}${g.toFixed(0)}%)`;
+}
+
+const IKB = '#002FA7';
+
+/** The publisher mark: NLT143 RESEARCH in International Klein Blue, the author line and the copyright. */
+export function drawCredit(g: CanvasRenderingContext2D, W: number, H: number, portrait: boolean, big = false): void {
+  const font = '"Plus Jakarta Sans Variable", system-ui, sans-serif';
+  const s = big ? (portrait ? W * 0.05 : H * 0.05) : portrait ? W * 0.026 : H * 0.024;
+  g.save();
+  g.font = `800 ${Math.round(s)}px ${font}`;
+  const brand = 'NLT143 RESEARCH';
+  // letter-spaced brand
+  const spacing = s * 0.12;
+  let bw = 0;
+  for (const ch of brand) bw += g.measureText(ch).width + spacing;
+  g.font = `500 ${Math.round(s * 0.62)}px ${font}`;
+  const line2 = 'by David T Phung  ·  © 2026 All rights reserved';
+  const lw = g.measureText(line2).width;
+  const w = Math.max(bw, lw) + s * 1.4;
+  const h = s * 2.55;
+  const x = big ? (W - w) / 2 : W - w - Math.round(W * 0.02);
+  const y = big ? H * (portrait ? 0.84 : 0.8) : H - h - Math.round(H * 0.03);
+  if (!big) {
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath();
+    g.roundRect(x, y, w, h, s * 0.5);
+    g.fill();
+    g.strokeStyle = 'rgba(0,47,167,0.25)';
+    g.lineWidth = Math.max(1, s * 0.06);
+    g.stroke();
+  }
+  g.fillStyle = IKB;
+  g.font = `800 ${Math.round(s)}px ${font}`;
+  let cx = x + (w - bw) / 2;
+  for (const ch of brand) {
+    g.fillText(ch, cx, y + s * 1.25);
+    cx += g.measureText(ch).width + spacing;
+  }
+  g.fillStyle = big ? '#33384a' : '#4a5063';
+  g.font = `500 ${Math.round(s * 0.62)}px ${font}`;
+  g.fillText(line2, x + (w - lw) / 2, y + s * 2.1);
   g.restore();
 }

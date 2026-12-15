@@ -5871,6 +5871,15 @@ var CAISO_API = {
   realTime: { queryName: "PRC_RTPD_LMP", marketRunId: "RTPD", version: "3", lookbackMs: 6 * 36e5 }
 };
 var DAY_MS3 = 864e5;
+var OASIS_GAP_MS = 5500;
+var nextOasisSlot = 0;
+async function oasisTurn(now, wait) {
+  const t = now();
+  const at = Math.max(t, nextOasisSlot);
+  nextOasisSlot = at + OASIS_GAP_MS;
+  if (at > t) await wait(at - t);
+}
+var realWait = (ms) => new Promise((r) => setTimeout(r, ms));
 var pad = (n) => String(n).padStart(2, "0");
 function oasisDateTime(ms) {
   const d = new Date(ms);
@@ -5961,9 +5970,21 @@ var CaisoProvider = class extends BaseProvider {
       q.set("enddatetime", oasisDateTime(end));
       q.set("version", rt.version);
       q.set("resultformat", CAISO_API.resultFormat);
-      const zip = await requestBytes(this.id, this.http, url.toString());
-      return this.parse(zip, node);
+      return this.fetchParsed(url.toString(), node);
     });
+  }
+  /** Throttled OASIS download with one retry (a throttled or reset request usually works next turn). */
+  async fetchParsed(url, node) {
+    const wait = this.deps.now === Date.now ? realWait : async () => void 0;
+    for (let attempt = 0; ; attempt++) {
+      await oasisTurn(this.deps.now, wait);
+      try {
+        return this.parse(await requestBytes(this.id, this.http, url), node);
+      } catch (err) {
+        const reason = err.reason;
+        if (attempt >= 1 || reason === "malformed" || reason === "timeout") throw err;
+      }
+    }
   }
   /** The day's LMP intervals for the region's node, oldest first. */
   intervals(region) {
@@ -5983,8 +6004,7 @@ var CaisoProvider = class extends BaseProvider {
       q.set("enddatetime", oasisDateTime(start + DAY_MS3));
       q.set("version", CAISO_API.version);
       q.set("resultformat", CAISO_API.resultFormat);
-      const zip = await requestBytes(this.id, this.http, url.toString());
-      return this.parse(zip, node);
+      return this.fetchParsed(url.toString(), node);
     });
   }
   parse(zip, node) {

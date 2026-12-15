@@ -418,3 +418,20 @@ button.chip:hover { border-color: var(--accent); }
 .modal-back.portal { position: fixed; z-index: 60; align-items: start; }
 .modal-back.portal > .card { margin: auto 0; max-height: calc(100dvh - 32px); overflow: auto; }
 .tl-preview { max-height: 46vh; object-fit: contain; }
+
+.privacy-note { font-size: 0.78em; margin-top: 4px; line-height: 1.35; }
+
+/* Private metrics dashboard */
+.page.admin { align-items: center; gap: 12px; padding: 16px; }
+.adm-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; width: 100%; max-width: 1180px; }
+.adm-kpi { padding: 10px 12px; }
+.adm-kpi b { font-size: 1.45em; }
+.adm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; width: 100%; max-width: 1180px; }
+.adm-card { padding: 12px; }
+.adm-card.wide { grid-column: 1 / -1; }
+.adm-card h3 { margin: 0 0 6px; font-size: 1em; }
+.adm-bar { display: grid; grid-template-columns: 38% 1fr 48px; gap: 6px; align-items: center; margin: 3px 0; font-size: 0.86em; }
+.adm-k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-track { height: 10px; background: var(--panel-3); border-radius: 5px; overflow: hidden; }
+.adm-track > i { display: block; height: 100%; background: var(--accent); }
+.adm-n { text-align: right; }
