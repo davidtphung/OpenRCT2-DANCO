@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "build:edge": "esbuild server/edge-entry.ts --bundle --format=esm --platform=neutral --main-fields=module,main --external:node:* --outfile=supabase/functions/api/market.js --log-level=warning"
+    "build:edge": "esbuild server/edge-entry.ts --bundle --format=esm --platform=neutral --main-fields=module,main --external:node:* --outfile=supabase/functions/api/market.js --log-level=warning",
+    "verify:dist": "node scripts/publish-check.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

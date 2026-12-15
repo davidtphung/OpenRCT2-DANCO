@@ -9,7 +9,7 @@ import { Game } from '../game/controller';
 import { money } from './fmt';
 import { GameScreen } from './gamescreen';
 import { LoginScreen, MenuScreen, NewGameScreen, ReportScreen, type NewGameChoice } from './screens';
-import { auth, baselineFor, emails, loadGame, profiles, saveGame, saves, sync } from './session';
+import { auth, baselineFor, emails, loadGame, profiles, refreshLiveData, saveGame, saves, sync } from './session';
 
 type Phase = 'boot' | 'login' | 'menu' | 'setup' | 'game' | 'report';
 
@@ -157,6 +157,8 @@ export function App() {
       const state = await loadGame(id);
       saveIdRef.current = list.find((s) => s.id === id)?.kind === 'manual' ? id : undefined;
       play(new Game(state));
+      // A Real-World game picks up today's live prices when it is continued.
+      void refreshLiveData(state).catch(() => undefined);
     } catch (e) {
       setError(`Could not load that save: ${e instanceof Error ? e.message : 'unknown error'}`);
     }

@@ -325,7 +325,7 @@ function Point(props: { dp: DataPoint; fmt: (v: number) => string }) {
 }
 
 /** Per-region rate card: retail and wholesale price with source, timestamp and badge; trends; grid mix; why prices are what they are. */
-export function RateCard(props: { region: RegionDef; snapshot: MarketSnapshot; onLearn?: (id: string) => void; compact?: boolean }) {
+export function RateCard(props: { region: RegionDef; snapshot: MarketSnapshot; onLearn?: (id: string) => void; compact?: boolean; loading?: boolean }) {
   const r = props.region;
   const s = props.snapshot;
   const tr = s.trends.wholesale;
@@ -339,7 +339,12 @@ export function RateCard(props: { region: RegionDef; snapshot: MarketSnapshot; o
           {r.utility} · {r.iso === 'NONE' ? 'no organised wholesale market' : r.iso} · {r.hubLabel}
         </div>
       </div>
-      <dl class="kv">
+      {props.loading && (
+        <div class="note" role="status" data-testid="market-loading">
+          Fetching live market data… this can take up to 15 seconds the first time. The numbers below are placeholders until it arrives.
+        </div>
+      )}
+      <dl class="kv" style={props.loading ? { opacity: 0.45 } : undefined}>
         <dt>
           <Term id="wholesale-vs-retail" onLearn={props.onLearn}>
             Retail, industrial
@@ -458,10 +463,16 @@ export function NewGameScreen(props: { kind: 'standard' | 'scenarios'; initial?:
   useEffect(() => {
     if (scen.seed) setSeed(scen.seed);
   }, [scenarioId]);
+  const [loading, setLoading] = useState(false);
   useEffect(() => {
     let live = true;
     setSnap(seededSnapshot(effRegion));
-    if (effMode === 'real') void getMarketSnapshot(effRegion).then((s) => live && setSnap(s)).catch(() => undefined);
+    setLoading(effMode === 'real');
+    if (effMode === 'real')
+      void getMarketSnapshot(effRegion)
+        .then((s) => live && setSnap(s))
+        .catch(() => undefined)
+        .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
@@ -546,7 +557,7 @@ export function NewGameScreen(props: { kind: 'standard' | 'scenarios'; initial?:
             </button>
           </div>
           <div class="panel" style={{ boxShadow: 'none' }}>
-            <RateCard region={regionOf(effRegion)} snapshot={snap} />
+            <RateCard region={regionOf(effRegion)} snapshot={snap} loading={loading} />
           </div>
         </div>
       </div>

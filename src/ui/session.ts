@@ -106,3 +106,27 @@ export async function baselineFor(regionId: string, mode: 'real' | 'fixed'): Pro
     },
   };
 }
+
+/**
+ * Continuing a Real-World game: fetch today's live data and re-anchor the game to it (the
+ * starting-data labels, and the base price of every commodity that has a live reading). A game
+ * started while the market backend was unreachable stops showing OFFLINE once data arrives.
+ * Fixed Scenario games are never touched. Resolves true when live data was applied.
+ */
+export async function refreshLiveData(state: GameState): Promise<boolean> {
+  const b = state.cfg.baseline;
+  if (b.mode !== 'real') return false;
+  const { baseline } = await baselineFor(state.cfg.regionId, 'real');
+  if ((baseline.provenance.overall?.badge ?? 'OFFLINE') === 'OFFLINE') return false;
+  b.provenance = baseline.provenance;
+  b.fetchedAt = baseline.fetchedAt;
+  b.retailIndustrialCents = baseline.retailIndustrialCents;
+  b.retailCommercialCents = baseline.retailCommercialCents;
+  for (const [sym, v] of Object.entries(baseline.commodities)) {
+    if ((baseline.provenance[sym]?.badge ?? 'OFFLINE') !== 'OFFLINE' && Number.isFinite(v) && v > 0) {
+      b.commodities[sym] = v;
+      state.market.base[sym] = v;
+    }
+  }
+  return true;
+}
