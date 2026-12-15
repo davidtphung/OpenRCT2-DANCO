@@ -402,7 +402,7 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
         <button class="chip hide-sm" onClick={() => toggleWin('power')} title="Where this game's starting prices came from">
           <span class="k">Market data</span>
           <span class="v">
-            <span class={`tag ${overall}`}>{overall === 'OFFLINE' ? 'OFFLINE (simulated)' : overall}</span>
+            <span class={`tag ${overall}`} data-testid="market-badge">{s.cfg.baseline.mode === 'fixed' ? 'FIXED SCENARIO' : overall === 'OFFLINE' ? 'OFFLINE (simulated)' : overall}</span>
           </span>
         </button>
         <div class="chip" style={{ flexDirection: 'row', gap: '4px', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%' }} role="group" aria-label="Windows">

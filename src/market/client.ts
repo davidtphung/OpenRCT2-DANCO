@@ -15,7 +15,8 @@ import type { Badge, DataPoint, MarketSnapshot } from './types.js';
 
 export { seasonalFactors, trendPct } from './series.js';
 
-const DEFAULT_TIMEOUT_MS = 5000;
+/** A cold backend fetches ~40 upstream series; measured up to ~15 s on 2026-12-15. */
+const DEFAULT_TIMEOUT_MS = 25_000;
 const SNAPSHOT_PATH = '/api/market/snapshot';
 
 let seedMemo: SeedData | undefined;
@@ -104,10 +105,61 @@ function isMarketSnapshot(x: unknown): x is MarketSnapshot {
 
 /**
  * GET {baseUrl}/api/market/snapshot?region=<id>. On ANY failure (network error, non-2xx such as a
- * 404 on static hosting, invalid JSON, unexpected shape, timeout: default 5 s) resolves the seeded
+ * 404 on static hosting, invalid JSON, unexpected shape, timeout: default 25 s) resolves the seeded
  * snapshot with the reason appended to every note. Never rejects for a known region; an id that
  * is not in data/regions.json is a programming error and rejects with RangeError.
  */
+// One shared request per region: the new-game screen starts it, Start reuses it.
+const inflight = new Map<string, { at: number; p: Promise<MarketSnapshot> }>();
+const SHARE_MS = 5 * 60_000;
+const LAST_GOOD_KEY = 'plt.market.lastGood.';
+const LAST_GOOD_MAX_AGE_MS = 7 * 24 * 3_600_000;
+
+function storage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The browser's market snapshot for a region: shares one in-flight request, remembers the last
+ * snapshot that had live data, and when the backend cannot be reached serves that last live
+ * snapshot (every live reading flagged stale, so it shows DELAYED with its date) instead of the
+ * seeded baseline. Only with nothing remembered does it fall back to seeded (OFFLINE).
+ */
+export function getMarketSnapshot(regionId: string): Promise<MarketSnapshot> {
+  const hit = inflight.get(regionId);
+  const now = Date.now();
+  if (hit && now - hit.at < SHARE_MS) return hit.p;
+  const p = fetchSnapshot(regionId).then((snap) => {
+    const store = storage();
+    if (snapshotBadge(snap) !== 'OFFLINE') {
+      try {
+        store?.setItem(LAST_GOOD_KEY + regionId, JSON.stringify(snap));
+      } catch {
+        // storage full or blocked: keep going without the backup
+      }
+      return snap;
+    }
+    inflight.delete(regionId); // do not keep sharing a failure
+    try {
+      const raw = store?.getItem(LAST_GOOD_KEY + regionId);
+      const last = raw ? (JSON.parse(raw) as unknown) : null;
+      if (last && isMarketSnapshot(last) && last.regionId === regionId && now - Date.parse(last.fetchedAt) < LAST_GOOD_MAX_AGE_MS) {
+        const why = `market API unreachable just now; showing the last live snapshot from ${last.fetchedAt.slice(0, 16).replace('T', ' ')} UTC`;
+        return mapPoints(last, (pt) => (pt.isLive ? { ...pt, isStale: true, note: pt.note ? `${pt.note}; ${why}` : why } : pt));
+      }
+    } catch {
+      // unreadable backup: fall through to seeded
+    }
+    return snap;
+  });
+  inflight.set(regionId, { at: now, p });
+  return p;
+}
+
 export async function fetchSnapshot(
   regionId: string,
   opts?: { fetch?: typeof fetch; timeoutMs?: number; baseUrl?: string },

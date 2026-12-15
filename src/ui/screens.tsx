@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { AuthError, type AuthUser, type CodeRequestResult, type LeaderboardEntry, type PlayerProfile, type SaveSummary } from '../platform';
 import { LEVELS, LEVEL_IDS, type Level, REGIONS, REGION, RIVAL, SCENARIOS, buildReport, dateLabel, netWorth, objectiveStatus, region as regionOf, scenario as scenarioOf, type GameState, type RegionDef, type ScenarioDef } from '../sim';
-import { fetchSnapshot, seededSnapshot } from '../market/client';
+import { getMarketSnapshot, seededSnapshot } from '../market/client';
 import { badgeOf, type DataPoint, type MarketSnapshot } from '../market/types';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import { money, pct, signedPct } from './fmt';
@@ -461,7 +461,7 @@ export function NewGameScreen(props: { kind: 'standard' | 'scenarios'; initial?:
   useEffect(() => {
     let live = true;
     setSnap(seededSnapshot(effRegion));
-    if (effMode === 'real') void fetchSnapshot(effRegion).then((s) => live && setSnap(s)).catch(() => undefined);
+    if (effMode === 'real') void getMarketSnapshot(effRegion).then((s) => live && setSnap(s)).catch(() => undefined);
     return () => {
       live = false;
     };

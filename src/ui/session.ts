@@ -19,7 +19,7 @@ import {
   type SaveMeta,
 } from '../platform';
 import { dateLabel, dayOf, loadState, saveState, scenario, type GameState, type MarketBaseline, region } from '../sim';
-import { fetchHazards, fetchConditions, fetchSnapshot, fixedSnapshot, seededSnapshot, snapshotBadge, seasonalFactors } from '../market/client';
+import { fetchHazards, fetchConditions, getMarketSnapshot, fixedSnapshot, seededSnapshot, snapshotBadge, seasonalFactors } from '../market/client';
 import { badgeOf, type MarketSnapshot } from '../market/types';
 
 export const env = readEnv();
@@ -68,7 +68,7 @@ export async function baselineFor(regionId: string, mode: 'real' | 'fixed'): Pro
   if (mode === 'fixed') snapshot = fixedSnapshot(regionId);
   else {
     try {
-      snapshot = await fetchSnapshot(regionId);
+      snapshot = await getMarketSnapshot(regionId);
     } catch {
       snapshot = seededSnapshot(regionId);
     }

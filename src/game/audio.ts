@@ -148,7 +148,9 @@ function scheduleBar(ac: AudioContext, out: GainNode, when: number, bar: number)
 
 /** The soundtrack: original city-jazz tracks (public/music). The synth loop below is the fallback. */
 export const TRACKS = [
-  { file: 'powered-land-theme.mp3', title: 'Powered Land (Theme)' },
+  // Main theme: progressive electronic, added 2026-12-15.
+  { file: 'powered-land-grid-online.mp3', title: 'Powered Land: Grid Online (Theme)' },
+  { file: 'powered-land-theme.mp3', title: 'Powered Land (Jazz Theme)' },
   { file: 'skyline-at-golden-hour.mp3', title: 'Skyline at Golden Hour' },
   { file: 'grid-and-groove.mp3', title: 'Grid and Groove' },
   { file: 'after-hours-at-the-substation.mp3', title: 'After Hours at the Substation' },
@@ -157,6 +159,7 @@ export const TRACKS = [
   { file: 'night-shift-at-the-grid.mp3', title: 'Night Shift at the Grid' },
   { file: 'steel-and-current.mp3', title: 'Steel and Current' },
   { file: 'city-lights-substation-glow.mp3', title: 'City Lights, Substation Glow' },
+  { file: 'control-room-overdrive.mp3', title: 'Control Room Overdrive' },
 ];
 let player: HTMLAudioElement | null = null;
 let trackIdx = 0;
