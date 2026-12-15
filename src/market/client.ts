@@ -238,3 +238,35 @@ export async function fetchConditions(lat: number, lon: number, opts?: { fetch?:
     clearTimeout(timer);
   }
 }
+
+export interface GpuQuoteView {
+  id: string;
+  label: string;
+  tier: string;
+  usdPerGpuHour: number;
+  low: number;
+  high: number;
+  offers: number;
+}
+
+/** Live GPU rental prices (Vast.ai marketplace via the market backend). Null when unavailable. */
+export async function fetchGpuBoard(opts?: { fetch?: typeof fetch; baseUrl?: string }): Promise<{ quotes: GpuQuoteView[]; asOf: string; source: string; note: string } | null> {
+  const f = opts?.fetch ?? globalThis.fetch.bind(globalThis);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const base = (opts?.baseUrl ?? defaultMarketBase()).replace(/\/+$/, '');
+    const res = await f(`${base}/api/market/gpus`, { signal: ctrl.signal });
+    if (!res.ok) return null;
+    const b = (await res.json()) as { quotes?: unknown; asOf?: unknown; source?: unknown; note?: unknown };
+    if (!Array.isArray(b.quotes)) return null;
+    const quotes = (b.quotes as Record<string, unknown>[])
+      .filter((q) => typeof q?.['label'] === 'string' && typeof q?.['usdPerGpuHour'] === 'number')
+      .map((q) => ({ id: String(q['id']), label: String(q['label']), tier: String(q['tier'] ?? ''), usdPerGpuHour: Number(q['usdPerGpuHour']), low: Number(q['low']), high: Number(q['high']), offers: Number(q['offers']) }));
+    return quotes.length ? { quotes, asOf: String(b.asOf ?? ''), source: String(b.source ?? ''), note: String(b.note ?? '') } : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

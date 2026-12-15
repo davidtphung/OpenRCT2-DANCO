@@ -1107,6 +1107,253 @@ async function getConditions(lat, lon, eiaKey, fetchFn, now) {
   return out;
 }
 
+// server/market/errors.ts
+var ProviderUnavailable = class extends Error {
+  providerId;
+  reason;
+  /**
+   * `detail` ends up in DataPoint notes sent to browsers: it must never contain a key, a token,
+   * a request URL (EIA and FRED carry the key in the query string) or an upstream response body.
+   */
+  constructor(providerId, reason, detail) {
+    super(`${providerId}: ${detail}`);
+    this.name = "ProviderUnavailable";
+    this.providerId = providerId;
+    this.reason = reason;
+  }
+  /** True for failures worth retrying soon (as opposed to "not configured" / "not applicable"). */
+  get transient() {
+    return this.reason !== "missing-key" && this.reason !== "unsupported";
+  }
+};
+
+// server/market/http.ts
+var DEFAULT_TIMEOUT_MS = 15e3;
+function describeFailure(err) {
+  const cause = err instanceof Error ? err.cause : void 0;
+  const code = typeof cause === "object" && cause !== null && "code" in cause && typeof cause.code === "string" ? cause.code : "";
+  return /^[A-Z0-9_]{2,40}$/.test(code) ? `network error (${code})` : "network error";
+}
+async function request(providerId, deps, url, init, read2) {
+  const controller = new AbortController();
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new ProviderUnavailable(providerId, "timeout", `timed out after ${deps.timeoutMs} ms`));
+    }, deps.timeoutMs);
+  });
+  const attempt = (async () => {
+    let res;
+    try {
+      res = await deps.fetch(url, { ...init, signal: controller.signal });
+    } catch (err) {
+      throw new ProviderUnavailable(providerId, "network", describeFailure(err));
+    }
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => void 0);
+      throw new ProviderUnavailable(providerId, "http", `HTTP ${res.status}`);
+    }
+    return read2(res);
+  })();
+  attempt.catch(() => void 0);
+  try {
+    return await Promise.race([attempt, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function requestJson(providerId, deps, url, init) {
+  return request(providerId, deps, url, init, async (res) => {
+    try {
+      return await res.json();
+    } catch {
+      throw new ProviderUnavailable(providerId, "malformed", "response was not valid JSON");
+    }
+  });
+}
+function requestBytes(providerId, deps, url, init) {
+  return request(providerId, deps, url, init, async (res) => {
+    try {
+      return new Uint8Array(await res.arrayBuffer());
+    } catch {
+      throw new ProviderUnavailable(providerId, "network", "response body could not be read");
+    }
+  });
+}
+
+// server/market/memo.ts
+var ShortMemo = class {
+  slots = /* @__PURE__ */ new Map();
+  now;
+  ttlMs;
+  constructor(now, ttlMs = 6e4) {
+    this.now = now;
+    this.ttlMs = ttlMs;
+  }
+  /** Runs `load` unless the same key was loaded (or is still loading) within the TTL. Failures are not kept. */
+  get(key, load) {
+    const t = this.now();
+    for (const [k, slot2] of this.slots) if (t - slot2.at >= this.ttlMs) this.slots.delete(k);
+    const hit = this.slots.get(key);
+    if (hit) return hit.promise;
+    const promise = load();
+    const slot = { at: t, promise };
+    this.slots.set(key, slot);
+    promise.catch(() => {
+      if (this.slots.get(key) === slot) this.slots.delete(key);
+    });
+    return promise;
+  }
+};
+
+// server/market/providers/base.ts
+var BaseProvider = class {
+  deps;
+  memo;
+  constructor(deps) {
+    this.deps = deps;
+    this.memo = new ShortMemo(deps.now);
+  }
+  get http() {
+    return { fetch: this.deps.fetch, timeoutMs: this.deps.timeoutMs };
+  }
+  unavailable(reason, detail) {
+    return new ProviderUnavailable(this.id, reason, detail);
+  }
+  /** The key, or a 'missing-key' failure naming the env var (the name is not a secret). */
+  requireKey(value, envName) {
+    if (!value) throw this.unavailable("missing-key", `missing ${envName}`);
+    return value;
+  }
+  async getRetailRate(_region, _sector) {
+    throw this.unavailable("unsupported", "does not serve retail rates");
+  }
+  async getWholesalePrice(_region) {
+    throw this.unavailable("unsupported", "does not serve wholesale prices");
+  }
+  async getCommodity(_symbol) {
+    throw this.unavailable("unsupported", "does not serve commodity prices");
+  }
+  async getHistory(_req) {
+    throw this.unavailable("unsupported", "does not serve this history");
+  }
+};
+function cleanText(x, maxLength = 60) {
+  if (typeof x !== "string") return "";
+  return x.replace(/[^\x20-\x7e]/g, "").slice(0, maxLength).trim();
+}
+
+// server/market/providers/vast.ts
+var VAST_API = {
+  endpoint: "https://console.vast.ai/api/v0/bundles/",
+  pageUrl: "https://cloud.vast.ai/create/",
+  /** At least this many offers before the median is trusted. */
+  minOffers: 3,
+  limit: 64
+};
+var VastProvider = class extends BaseProvider {
+  id = "vast";
+  async getCommodity(symbol) {
+    const commodity = findCommodity(this.deps.seed(), symbol);
+    const live = commodity?.live;
+    if (!commodity || !live || live.provider !== "vast") throw this.unavailable("unsupported", "no Vast.ai series for this commodity");
+    const { median, count } = await this.memo.get(`gpu:${live.series}`, () => this.fetchMedian(live.series));
+    return {
+      value: Math.round(median * 1e3) / 1e3,
+      unit: commodity.unit,
+      asOf: new Date(this.deps.now()).toISOString(),
+      source: `Vast.ai marketplace, ${live.series} on-demand (median of ${count} offers)`,
+      sourceUrl: VAST_API.pageUrl,
+      isLive: true,
+      isStale: false,
+      note: "marketplace snapshot: median asking price per GPU-hour, not a contract or index price"
+    };
+  }
+  async getHistory(req) {
+    throw this.unavailable("unsupported", `Vast.ai provides no price history (${req.id})`);
+  }
+  async fetchMedian(gpuName) {
+    const q = { gpu_name: { eq: gpuName }, rentable: { eq: true }, type: "on-demand", limit: VAST_API.limit };
+    const url = `${VAST_API.endpoint}?q=${encodeURIComponent(JSON.stringify(q))}`;
+    const payload = await requestJson(this.id, this.http, url, { headers: { accept: "application/json" } });
+    const offers = isRecord(payload) ? payload["offers"] : void 0;
+    if (!Array.isArray(offers)) throw this.unavailable("malformed", "offers array is missing");
+    const perGpu = [];
+    for (const o of offers) {
+      if (!isRecord(o)) continue;
+      const total = asNumber(o["dph_total"]);
+      const gpus = asNumber(o["num_gpus"]);
+      if (total === null || gpus === null || gpus <= 0 || total <= 0) continue;
+      perGpu.push(total / gpus);
+    }
+    if (perGpu.length < VAST_API.minOffers) throw this.unavailable("malformed", `only ${perGpu.length} usable offers`);
+    perGpu.sort((a, b) => a - b);
+    const mid = Math.floor(perGpu.length / 2);
+    const median = perGpu.length % 2 ? perGpu[mid] : (perGpu[mid - 1] + perGpu[mid]) / 2;
+    return { median, count: perGpu.length };
+  }
+};
+
+// server/market/gpuBoard.ts
+var GPU_MODELS = [
+  { id: "B200", label: "NVIDIA B200", tier: "frontier" },
+  { id: "H200", label: "NVIDIA H200", tier: "frontier" },
+  { id: "H100 SXM", label: "NVIDIA H100 SXM", tier: "frontier" },
+  { id: "A100 SXM4", label: "NVIDIA A100 SXM4", tier: "datacenter" },
+  { id: "L40S", label: "NVIDIA L40S", tier: "datacenter" },
+  { id: "RTX 5090", label: "GeForce RTX 5090", tier: "consumer" },
+  { id: "RTX 4090", label: "GeForce RTX 4090", tier: "consumer" },
+  { id: "RTX 3090", label: "GeForce RTX 3090", tier: "consumer" }
+];
+var TTL_MS = 20 * 60 * 1e3;
+var cached = null;
+var quantile = (sorted, q) => {
+  const i = (sorted.length - 1) * q;
+  const lo = Math.floor(i);
+  const hi = Math.ceil(i);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+};
+var r3 = (v) => Math.round(v * 1e3) / 1e3;
+async function quote(fetchFn, m) {
+  const q = { gpu_name: { eq: m.id }, rentable: { eq: true }, type: "on-demand", limit: VAST_API.limit };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12e3);
+  try {
+    const res = await fetchFn(`${VAST_API.endpoint}?q=${encodeURIComponent(JSON.stringify(q))}`, { headers: { accept: "application/json" }, signal: ctrl.signal });
+    if (!res.ok) return null;
+    const body = await res.json();
+    if (!Array.isArray(body.offers)) return null;
+    const per = [];
+    for (const o of body.offers) {
+      const total = Number(o?.["dph_total"]);
+      const n = Number(o?.["num_gpus"]);
+      if (Number.isFinite(total) && Number.isFinite(n) && total > 0 && n > 0) per.push(total / n);
+    }
+    if (per.length < VAST_API.minOffers) return null;
+    per.sort((a, b) => a - b);
+    return { id: m.id, label: m.label, tier: m.tier, usdPerGpuHour: r3(quantile(per, 0.5)), low: r3(quantile(per, 0.1)), high: r3(quantile(per, 0.9)), offers: per.length };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function getGpuBoard(fetchFn, now) {
+  if (cached && now() - cached.at < TTL_MS) return cached.board;
+  const quotes = (await Promise.all(GPU_MODELS.map((m) => quote(fetchFn, m)))).filter((q) => q !== null);
+  const board = {
+    quotes,
+    asOf: new Date(now()).toISOString(),
+    source: "Vast.ai marketplace, on-demand offers",
+    sourceUrl: VAST_API.pageUrl,
+    isLive: quotes.length > 0,
+    note: "Median asking price per GPU-hour (10th to 90th percentile range) across rentable offers right now. A marketplace snapshot, not an index or contract price."
+  };
+  if (board.isLive) cached = { at: now(), board };
+  return board;
+}
+
 // src/market/series.ts
 var DAY_MS2 = 864e5;
 var HOUR_MS = 36e5;
@@ -1270,81 +1517,6 @@ var TtlCache = class {
   }
 };
 
-// server/market/errors.ts
-var ProviderUnavailable = class extends Error {
-  providerId;
-  reason;
-  /**
-   * `detail` ends up in DataPoint notes sent to browsers: it must never contain a key, a token,
-   * a request URL (EIA and FRED carry the key in the query string) or an upstream response body.
-   */
-  constructor(providerId, reason, detail) {
-    super(`${providerId}: ${detail}`);
-    this.name = "ProviderUnavailable";
-    this.providerId = providerId;
-    this.reason = reason;
-  }
-  /** True for failures worth retrying soon (as opposed to "not configured" / "not applicable"). */
-  get transient() {
-    return this.reason !== "missing-key" && this.reason !== "unsupported";
-  }
-};
-
-// server/market/http.ts
-var DEFAULT_TIMEOUT_MS = 15e3;
-function describeFailure(err) {
-  const cause = err instanceof Error ? err.cause : void 0;
-  const code = typeof cause === "object" && cause !== null && "code" in cause && typeof cause.code === "string" ? cause.code : "";
-  return /^[A-Z0-9_]{2,40}$/.test(code) ? `network error (${code})` : "network error";
-}
-async function request(providerId, deps, url, init, read2) {
-  const controller = new AbortController();
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new ProviderUnavailable(providerId, "timeout", `timed out after ${deps.timeoutMs} ms`));
-    }, deps.timeoutMs);
-  });
-  const attempt = (async () => {
-    let res;
-    try {
-      res = await deps.fetch(url, { ...init, signal: controller.signal });
-    } catch (err) {
-      throw new ProviderUnavailable(providerId, "network", describeFailure(err));
-    }
-    if (!res.ok) {
-      void res.body?.cancel().catch(() => void 0);
-      throw new ProviderUnavailable(providerId, "http", `HTTP ${res.status}`);
-    }
-    return read2(res);
-  })();
-  attempt.catch(() => void 0);
-  try {
-    return await Promise.race([attempt, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-function requestJson(providerId, deps, url, init) {
-  return request(providerId, deps, url, init, async (res) => {
-    try {
-      return await res.json();
-    } catch {
-      throw new ProviderUnavailable(providerId, "malformed", "response was not valid JSON");
-    }
-  });
-}
-function requestBytes(providerId, deps, url, init) {
-  return request(providerId, deps, url, init, async (res) => {
-    try {
-      return new Uint8Array(await res.arrayBuffer());
-    } catch {
-      throw new ProviderUnavailable(providerId, "network", "response body could not be read");
-    }
-  });
-}
-
 // server/market/chain.ts
 var HOUR_MS2 = 36e5;
 var FRESHNESS_WINDOW_MS = {
@@ -1465,17 +1637,17 @@ var MarketChain = class {
     return run;
   }
   async run(req) {
-    const cached = this.cache.get(req.key);
-    if (cached?.fresh) return { point: this.withFreshness(cached.value, req), via: "cache", degraded: false };
+    const cached2 = this.cache.get(req.key);
+    if (cached2?.fresh) return { point: this.withFreshness(cached2.value, req), via: "cache", degraded: false };
     const outcome = await this.tryLive(req);
     if (!Array.isArray(outcome)) return { point: this.withFreshness(outcome, req), via: "live", degraded: false };
     const failures = outcome;
     const degraded = failures.some((f) => f.transient);
     const why = failures.filter((f) => !f.unsupported).map((f) => f.text).join("; ");
-    if (cached) {
-      const fetched = new Date(cached.storedAt).toISOString();
-      const note = joinNotes(cached.value.note, `stale: last fetched ${fetched}, refresh failed (${why || "no live source answered"})`);
-      return { point: { ...cached.value, isStale: true, note }, via: "stale-cache", degraded: true };
+    if (cached2) {
+      const fetched = new Date(cached2.storedAt).toISOString();
+      const note = joinNotes(cached2.value.note, `stale: last fetched ${fetched}, refresh failed (${why || "no live source answered"})`);
+      return { point: { ...cached2.value, isStale: true, note }, via: "stale-cache", degraded: true };
     }
     const seeded2 = await req.fromSeed();
     const point = why ? { ...seeded2, note: joinNotes(seeded2.note, `live source unavailable (${why})`) } : seeded2;
@@ -1585,68 +1757,6 @@ function readFirstZipEntry(bytes) {
     }
   }
   throw new Error(`unsupported ZIP compression method ${method}`);
-}
-
-// server/market/memo.ts
-var ShortMemo = class {
-  slots = /* @__PURE__ */ new Map();
-  now;
-  ttlMs;
-  constructor(now, ttlMs = 6e4) {
-    this.now = now;
-    this.ttlMs = ttlMs;
-  }
-  /** Runs `load` unless the same key was loaded (or is still loading) within the TTL. Failures are not kept. */
-  get(key, load) {
-    const t = this.now();
-    for (const [k, slot2] of this.slots) if (t - slot2.at >= this.ttlMs) this.slots.delete(k);
-    const hit = this.slots.get(key);
-    if (hit) return hit.promise;
-    const promise = load();
-    const slot = { at: t, promise };
-    this.slots.set(key, slot);
-    promise.catch(() => {
-      if (this.slots.get(key) === slot) this.slots.delete(key);
-    });
-    return promise;
-  }
-};
-
-// server/market/providers/base.ts
-var BaseProvider = class {
-  deps;
-  memo;
-  constructor(deps) {
-    this.deps = deps;
-    this.memo = new ShortMemo(deps.now);
-  }
-  get http() {
-    return { fetch: this.deps.fetch, timeoutMs: this.deps.timeoutMs };
-  }
-  unavailable(reason, detail) {
-    return new ProviderUnavailable(this.id, reason, detail);
-  }
-  /** The key, or a 'missing-key' failure naming the env var (the name is not a secret). */
-  requireKey(value, envName) {
-    if (!value) throw this.unavailable("missing-key", `missing ${envName}`);
-    return value;
-  }
-  async getRetailRate(_region, _sector) {
-    throw this.unavailable("unsupported", "does not serve retail rates");
-  }
-  async getWholesalePrice(_region) {
-    throw this.unavailable("unsupported", "does not serve wholesale prices");
-  }
-  async getCommodity(_symbol) {
-    throw this.unavailable("unsupported", "does not serve commodity prices");
-  }
-  async getHistory(_req) {
-    throw this.unavailable("unsupported", "does not serve this history");
-  }
-};
-function cleanText(x, maxLength = 60) {
-  if (typeof x !== "string") return "";
-  return x.replace(/[^\x20-\x7e]/g, "").slice(0, maxLength).trim();
 }
 
 // server/market/providers/caiso.ts
@@ -2309,57 +2419,6 @@ var FredProvider = class extends BaseProvider {
   }
 };
 
-// server/market/providers/vast.ts
-var VAST_API = {
-  endpoint: "https://console.vast.ai/api/v0/bundles/",
-  pageUrl: "https://cloud.vast.ai/create/",
-  /** At least this many offers before the median is trusted. */
-  minOffers: 3,
-  limit: 64
-};
-var VastProvider = class extends BaseProvider {
-  id = "vast";
-  async getCommodity(symbol) {
-    const commodity = findCommodity(this.deps.seed(), symbol);
-    const live = commodity?.live;
-    if (!commodity || !live || live.provider !== "vast") throw this.unavailable("unsupported", "no Vast.ai series for this commodity");
-    const { median, count } = await this.memo.get(`gpu:${live.series}`, () => this.fetchMedian(live.series));
-    return {
-      value: Math.round(median * 1e3) / 1e3,
-      unit: commodity.unit,
-      asOf: new Date(this.deps.now()).toISOString(),
-      source: `Vast.ai marketplace, ${live.series} on-demand (median of ${count} offers)`,
-      sourceUrl: VAST_API.pageUrl,
-      isLive: true,
-      isStale: false,
-      note: "marketplace snapshot: median asking price per GPU-hour, not a contract or index price"
-    };
-  }
-  async getHistory(req) {
-    throw this.unavailable("unsupported", `Vast.ai provides no price history (${req.id})`);
-  }
-  async fetchMedian(gpuName) {
-    const q = { gpu_name: { eq: gpuName }, rentable: { eq: true }, type: "on-demand", limit: VAST_API.limit };
-    const url = `${VAST_API.endpoint}?q=${encodeURIComponent(JSON.stringify(q))}`;
-    const payload = await requestJson(this.id, this.http, url, { headers: { accept: "application/json" } });
-    const offers = isRecord(payload) ? payload["offers"] : void 0;
-    if (!Array.isArray(offers)) throw this.unavailable("malformed", "offers array is missing");
-    const perGpu = [];
-    for (const o of offers) {
-      if (!isRecord(o)) continue;
-      const total = asNumber(o["dph_total"]);
-      const gpus = asNumber(o["num_gpus"]);
-      if (total === null || gpus === null || gpus <= 0 || total <= 0) continue;
-      perGpu.push(total / gpus);
-    }
-    if (perGpu.length < VAST_API.minOffers) throw this.unavailable("malformed", `only ${perGpu.length} usable offers`);
-    perGpu.sort((a, b) => a - b);
-    const mid = Math.floor(perGpu.length / 2);
-    const median = perGpu.length % 2 ? perGpu[mid] : (perGpu[mid - 1] + perGpu[mid]) / 2;
-    return { median, count: perGpu.length };
-  }
-};
-
 // server/market/providers/ercotPublic.ts
 var ERCOT_PUBLIC = {
   pageUrl: "https://www.ercot.com/content/cdr/html/real_time_spp.html",
@@ -2663,7 +2722,7 @@ function getContext(env, deps = {}) {
 }
 
 // server/market/handler.ts
-var ROUTES = ["health", "retail", "wholesale", "commodity", "gridmix", "history", "snapshot", "ratecard", "hazards", "conditions"];
+var ROUTES = ["health", "retail", "wholesale", "commodity", "gridmix", "history", "snapshot", "ratecard", "hazards", "conditions", "gpus"];
 var DISCLAIMER = "Educational simulation. Not financial advice.";
 var NO_STORE = "no-store";
 var DEGRADED_S_MAXAGE = 60;
@@ -2800,6 +2859,10 @@ async function route(name, url, ctx, env = {}) {
       return snapshot(ctx, ctx.seed(), regionParam(ctx.seed(), url));
     case "ratecard":
       return ratecard(ctx, regionParam(ctx.seed(), url));
+    case "gpus": {
+      const board = await getGpuBoard((input, init) => globalThis.fetch(input, init), ctx.now);
+      return json(200, board, cacheControl(1200, !board.isLive), ctx.redact);
+    }
     case "conditions": {
       const lat = Number(url.searchParams.get("lat"));
       const lon = Number(url.searchParams.get("lon"));

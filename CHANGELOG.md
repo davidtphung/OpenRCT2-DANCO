@@ -3,6 +3,15 @@
 All notable changes to Powered Land Tycoon. Newest first. Each entry says what
 works, what is reduced or stubbed, and how to run it.
 
+## [0.1.2] - 2026-12-15
+
+### Levels, music, more live data
+- Works: Simple and Pro levels on the new-game screen. Pro is the full rules (identical to older saves); Simple gives 50% more starting cash, faster permits and construction, half disaster damage, fewer protests, calmer prices, cheaper loans and weaker rivals. Only Pro runs count for leaderboards. Covered by unit and Playwright tests.
+- Works: music starts with the game (on the first click where the browser requires one); turning it off is remembered. The desktop app may autoplay.
+- Works: eight-track original soundtrack, now with progressive beat rock and synth ambient pieces (no saxophone), mastered to -16 LUFS.
+- New backend routes: `/api/market/conditions` (real temperature from the National Weather Service, share of US nuclear capacity offline from EIA) and `/api/market/gpus` (live GPU rental board from the Vast.ai marketplace: B200, H200, H100, A100, L40S, RTX 5090/4090/3090). Real-World Mode starts with today's weather anomaly and nuclear outage level. The market window has a GPU cloud tab.
+- Pending: deploying the two new routes to the hosted backend needs the owner's go-ahead; until then the game falls back gracefully.
+
 ## [0.1.0] - 2026-12-15
 
 ### Deployment, installable app, desktop shell, soundtrack

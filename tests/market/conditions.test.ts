@@ -36,3 +36,20 @@ describe('conditions (NWS temperature + EIA nuclear outages)', () => {
     expect(JSON.stringify(c)).not.toContain('SECRETKEY');
   });
 });
+
+describe('GPU board', () => {
+  it('reports median and range per model and skips models without enough offers', async () => {
+    const { getGpuBoard } = await import('../../server/market/gpuBoard');
+    const f = (async (input: RequestInfo | URL) => {
+      const q = JSON.parse(decodeURIComponent(String(input).split('?q=')[1]!)) as { gpu_name: { eq: string } };
+      if (q.gpu_name.eq !== 'H100 SXM') return json({ offers: [] });
+      return json({ offers: [1, 2, 3, 4, 5].map((p) => ({ dph_total: p * 2, num_gpus: 2 })) });
+    }) as typeof fetch;
+    const b = await getGpuBoard(f, () => 5_000);
+    expect(b.isLive).toBe(true);
+    expect(b.quotes).toHaveLength(1);
+    expect(b.quotes[0]).toMatchObject({ id: 'H100 SXM', usdPerGpuHour: 3, offers: 5 });
+    expect(b.quotes[0]!.low).toBeLessThan(3);
+    expect(b.quotes[0]!.high).toBeGreaterThan(3);
+  });
+});

@@ -152,6 +152,11 @@ export const TRACKS = [
   { file: 'skyline-at-golden-hour.mp3', title: 'Skyline at Golden Hour' },
   { file: 'grid-and-groove.mp3', title: 'Grid and Groove' },
   { file: 'after-hours-at-the-substation.mp3', title: 'After Hours at the Substation' },
+  // Progressive beat rock and synth ambient (no saxophone), added 2026-12-15.
+  { file: 'power-up-the-grid.mp3', title: 'Power Up the Grid' },
+  { file: 'night-shift-at-the-grid.mp3', title: 'Night Shift at the Grid' },
+  { file: 'steel-and-current.mp3', title: 'Steel and Current' },
+  { file: 'city-lights-substation-glow.mp3', title: 'City Lights, Substation Glow' },
 ];
 let player: HTMLAudioElement | null = null;
 let trackIdx = 0;

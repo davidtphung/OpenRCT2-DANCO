@@ -44,7 +44,7 @@ import {
   type Ledger,
 } from '../sim';
 import type { SaveSummary } from '../platform';
-import { seededSnapshot } from '../market/client';
+import { fetchGpuBoard, seededSnapshot } from '../market/client';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import type { Game } from '../game/controller';
 import { money, mw, pct, price, qty, signedPct } from './fmt';
@@ -463,6 +463,59 @@ function FinanceWin(props: WP) {
 
 const LOT: Record<string, number> = { components: 5, batteries: 10, racks: 10, cryo: 1, compute: 10 };
 
+function GpuBoardView(props: { gpuIndex: number }) {
+  const [board, setBoard] = useState<Awaited<ReturnType<typeof fetchGpuBoard>> | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void fetchGpuBoard().then((b) => live && setBoard(b));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <div>
+      <p class="dim">
+        What renting AI compute costs in the real world right now. Your data halls lease capacity against the in-game GPU price (now {price(props.gpuIndex)} per GPU-hour), which started from the live H100 figure below in Real-World Mode.
+      </p>
+      {board === undefined && <p class="dim">Fetching live GPU prices…</p>}
+      {board === null && <p class="dim">Live GPU prices are unavailable right now (offline or the market backend did not answer).</p>}
+      {board && (
+        <>
+          <table data-testid="gpu-board">
+            <thead>
+              <tr>
+                <th>GPU</th>
+                <th>Class</th>
+                <th class="right">Median $/GPU-hr</th>
+                <th class="right">Typical range</th>
+                <th class="right">Offers</th>
+              </tr>
+            </thead>
+            <tbody>
+              {board.quotes.map((q) => (
+                <tr key={q.id}>
+                  <td>
+                    <b>{q.label}</b>
+                  </td>
+                  <td class="dim">{q.tier}</td>
+                  <td class="right num">${q.usdPerGpuHour.toFixed(2)}</td>
+                  <td class="right num dim">
+                    ${q.low.toFixed(2)} to ${q.high.toFixed(2)}
+                  </td>
+                  <td class="right num">{q.offers}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="dim">
+            <span class="tag LIVE">LIVE</span> {board.source}, as of {board.asOf.replace('T', ' ').slice(0, 16)} UTC. {board.note}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 function MarketWin(props: WP) {
   const { game } = props;
   const s = game.state;
@@ -475,7 +528,8 @@ function MarketWin(props: WP) {
   const lot = c.lot ?? LOT[sym] ?? 1;
   const day = dayOf(s.tick);
   return (
-    <Win title="Commodities market" onClose={props.onClose} width={680} tabs={['Prices', 'Contracts and hedges', 'News']} tab={tab} onTab={setTab} id="market">
+    <Win title="Commodities market" onClose={props.onClose} width={680} tabs={['Prices', 'Contracts and hedges', 'GPU cloud', 'News']} tab={tab} onTab={setTab} id="market">
+      {tab === 'GPU cloud' && <GpuBoardView gpuIndex={s.market.prices['gpu'] ?? 0} />}
       {tab === 'Prices' && (
         <div>
           <div style={{ maxHeight: '48vh', overflow: 'auto' }}>

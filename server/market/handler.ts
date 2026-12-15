@@ -6,6 +6,7 @@
 import { findCommodity, findRegion } from '../../src/market/seeded.js';
 import { getHazards } from './hazards.js';
 import { getConditions } from './conditions.js';
+import { getGpuBoard } from './gpuBoard.js';
 import type { RegionSeed, SeedData } from '../../src/market/seeded.js';
 import { trendsOf } from '../../src/market/series.js';
 import { assembleSnapshot, carbonIntensityOf } from '../../src/market/snapshot.js';
@@ -15,7 +16,7 @@ import type { ChainResult } from './chain.js';
 import { getContext } from './context.js';
 import type { Env, MarketContext, MarketDeps } from './context.js';
 
-const ROUTES = ['health', 'retail', 'wholesale', 'commodity', 'gridmix', 'history', 'snapshot', 'ratecard', 'hazards', 'conditions'] as const;
+const ROUTES = ['health', 'retail', 'wholesale', 'commodity', 'gridmix', 'history', 'snapshot', 'ratecard', 'hazards', 'conditions', 'gpus'] as const;
 const DISCLAIMER = 'Educational simulation. Not financial advice.';
 const NO_STORE = 'no-store';
 /**
@@ -174,6 +175,10 @@ async function route(name: string, url: URL, ctx: MarketContext, env: Env = {}):
       return snapshot(ctx, ctx.seed(), regionParam(ctx.seed(), url));
     case 'ratecard':
       return ratecard(ctx, regionParam(ctx.seed(), url));
+    case 'gpus': {
+      const board = await getGpuBoard((input, init) => globalThis.fetch(input, init), ctx.now);
+      return json(200, board, cacheControl(1200, !board.isLive), ctx.redact);
+    }
     case 'conditions': {
       const lat = Number(url.searchParams.get('lat'));
       const lon = Number(url.searchParams.get('lon'));
