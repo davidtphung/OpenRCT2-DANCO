@@ -171,7 +171,7 @@ export const TRACKS: { file: string; title: string; bpm: number; beat: number }[
   // Curated like a late-2000s city-sim soundtrack: a strong opener, then grooves, long grand ambient
   // breathers and high-energy peaks in turn.
   { file: 'powered-land-grid-online.mp3', title: 'Powered Land: Grid Online (Theme)', bpm: 83.35, beat: 0.077 },
-  { file: 'megacity-pulse.mp3', title: 'Megacity Pulse', bpm: 129.2, beat: 0.04 },
+  { file: 'megacity-pulse.mp3', title: 'Megacity Pulse', bpm: 129.2, beat: 0.176 },
   { file: 'zoning-commission.mp3', title: 'Zoning Commission', bpm: 103.36, beat: 0.537 },
   { file: 'land-takes-form.mp3', title: 'Land Takes Form', bpm: 136.0, beat: 0.043 },
   { file: 'full-output.mp3', title: 'Full Output', bpm: 83.35, beat: 0.463 },
