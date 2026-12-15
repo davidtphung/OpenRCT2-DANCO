@@ -109,10 +109,26 @@ the leaderboard accepts.
 
 ## Deploying
 
-The repository deploys to Vercel as a Vite app with one function (`vercel.json`).
-Set any keys from `.env.example` as project environment variables. To use a
-custom domain registered elsewhere, add it to the Vercel project and create the
-DNS records Vercel shows for it at your registrar.
+Two ways to put it online. Neither has been switched on yet: both need a setting
+only the repository owner can change.
+
+**GitHub Pages (static, no backend).** A production build is already on the
+`gh-pages` branch. In the repository: Settings, Pages, Source "Deploy from a
+branch", branch `gh-pages`, folder `/ (root)`, Save. The site appears at
+`https://davidtphung.github.io/OpenRCT2-DANCO/`. Without the backend the game
+uses seed data and labels it OFFLINE (simulated). To refresh the branch after
+changes, rebuild and replace its contents with `dist/` plus an empty `.nojekyll`.
+
+**Vercel (with the `/api/market` backend).** Import the repository as a new
+project, then set Settings, Git, Production Branch to `powered-land` and
+redeploy. `vercel.json` configures the Vite build and the function. Add any keys
+from `.env.example` as environment variables to turn on live data.
+
+**Custom domain.** Add the domain in the host's settings and create the DNS
+records it shows at your registrar. For GitHub Pages on an apex domain those are
+four A records (185.199.108.153, 185.199.109.153, 185.199.110.153,
+185.199.111.153) and a `www` CNAME to `davidtphung.github.io`; for Vercel, use
+the records Vercel displays for the project.
 
 ## Documents
 
