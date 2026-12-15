@@ -206,3 +206,35 @@ export async function fetchHazards(lat: number, lon: number, opts?: { fetch?: ty
     clearTimeout(timer);
   }
 }
+
+export interface LiveConditions {
+  tempC?: number;
+  tempLabel?: string;
+  nuclearOutagePct?: number;
+  sources: string[];
+}
+
+/** Real conditions right now at a location (NWS temperature, EIA nuclear outages). Undefined when unavailable. */
+export async function fetchConditions(lat: number, lon: number, opts?: { fetch?: typeof fetch; timeoutMs?: number; baseUrl?: string }): Promise<LiveConditions | undefined> {
+  const f = opts?.fetch ?? globalThis.fetch.bind(globalThis);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), opts?.timeoutMs ?? 6000);
+  try {
+    const base = (opts?.baseUrl ?? defaultMarketBase()).replace(/\/+$/, '');
+    const res = await f(`${base}/api/market/conditions?lat=${lat}&lon=${lon}`, { signal: ctrl.signal });
+    if (!res.ok) return undefined;
+    const b = (await res.json()) as Record<string, unknown>;
+    const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+    const out: LiveConditions = {
+      tempC: num(b['tempC']),
+      tempLabel: typeof b['tempLabel'] === 'string' ? b['tempLabel'].slice(0, 60) : undefined,
+      nuclearOutagePct: num(b['nuclearOutagePct']),
+      sources: Array.isArray(b['sources']) ? b['sources'].filter((s): s is string => typeof s === 'string') : [],
+    };
+    return out.tempC === undefined && out.nuclearOutagePct === undefined ? undefined : out;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}

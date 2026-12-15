@@ -341,7 +341,7 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
         </button>
         <div class="chip speed" role="group" aria-label="Game speed">
           <div style={{ marginRight: '6px' }}>
-            <div class="k">{clockLabel(s.tick)} · {SPEED_LABEL[game.speed]}</div>
+            <div class="k">{clockLabel(s.tick)} · {SPEED_LABEL[game.speed]} · {s.cfg.level === 'simple' ? 'Simple' : 'Pro'}</div>
             <div class="v" data-testid="hud-date">
               {dateLabel(s.tick)}
             </div>

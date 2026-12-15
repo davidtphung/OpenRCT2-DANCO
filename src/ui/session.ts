@@ -19,7 +19,7 @@ import {
   type SaveMeta,
 } from '../platform';
 import { dateLabel, dayOf, loadState, saveState, scenario, type GameState, type MarketBaseline, region } from '../sim';
-import { fetchHazards, fetchSnapshot, fixedSnapshot, seededSnapshot, snapshotBadge, seasonalFactors } from '../market/client';
+import { fetchHazards, fetchConditions, fetchSnapshot, fixedSnapshot, seededSnapshot, snapshotBadge, seasonalFactors } from '../market/client';
 import { badgeOf, type MarketSnapshot } from '../market/types';
 
 export const env = readEnv();
@@ -89,7 +89,7 @@ export async function baselineFor(regionId: string, mode: 'real' | 'fixed'): Pro
   provenance.retailCommercial = { source: snapshot.retailCommercial.source, asOf: snapshot.retailCommercial.asOf, badge: badgeOf(snapshot.retailCommercial) };
   provenance.overall = { source: mode === 'fixed' ? 'Fixed scenario snapshot' : 'Market backend', asOf: snapshot.fetchedAt, badge: snapshotBadge(snapshot) };
   const reg = region(regionId);
-  const liveEvents = mode === 'real' ? await fetchHazards(reg.lat, reg.lon) : [];
+  const [liveEvents, conditions] = mode === 'real' ? await Promise.all([fetchHazards(reg.lat, reg.lon), fetchConditions(reg.lat, reg.lon)]) : [[], undefined];
   return {
     snapshot,
     baseline: {
@@ -102,6 +102,7 @@ export async function baselineFor(regionId: string, mode: 'real' | 'fixed'): Pro
       seasonal,
       provenance,
       liveEvents,
+      conditions,
     },
   };
 }

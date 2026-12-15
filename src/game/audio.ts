@@ -168,10 +168,39 @@ function playTrack(i: number): void {
   player.src = `./music/${t.file}`;
   nowPlaying = t.title;
   player.volume = 0.45 * volume;
-  void player.play().catch(() => {
-    // Autoplay refused or file missing: fall back to the synthesised loop.
-    startSynth();
+  void player.play().catch((err: unknown) => {
+    // Browsers refuse sound until the player has clicked or pressed a key:
+    // start the moment they do. Any other failure (file missing): synth fallback.
+    if (err instanceof DOMException && err.name === 'NotAllowedError') waitForGesture();
+    else startSynth();
   });
+}
+
+let waiting = false;
+function waitForGesture(): void {
+  if (waiting) return;
+  waiting = true;
+  const go = (): void => {
+    waiting = false;
+    for (const ev of GESTURES) window.removeEventListener(ev, go, true);
+    if (musicOn && player?.paused) void player.play().catch(() => startSynth());
+  };
+  for (const ev of GESTURES) window.addEventListener(ev, go, true);
+}
+const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const;
+
+/**
+ * Music is on by default. Start it as the game loads; if the browser blocks sound
+ * until the first click or key press, it starts then. Turning ♪ off is remembered.
+ */
+export function autoStartMusic(): void {
+  let pref: string | null = null;
+  try {
+    pref = localStorage.getItem('plt.music');
+  } catch {
+    // storage blocked: default on
+  }
+  if (pref !== '0') setMusic(true);
 }
 
 /** Skip to the next soundtrack track. */

@@ -5,6 +5,7 @@ import { render } from 'preact';
 import { App } from './ui/app';
 import './ui/styles.css';
 import { preloadRenderedSprites } from './render/sprites';
+import { autoStartMusic } from './game/audio';
 
 const scale = Number(localStorage.getItem('plt.uiScale') ?? '1');
 if (scale > 0) document.documentElement.style.setProperty('--ui', String(scale));
@@ -12,6 +13,8 @@ render(<App />, document.getElementById('app')!);
 // High-detail building sprites (rendered in Blender) load in the background; the game starts with
 // the procedural drawings and swaps each building in as soon as its image arrives.
 void preloadRenderedSprites();
+// The soundtrack plays from the start (after the first click if the browser requires one).
+autoStartMusic();
 
 // Installable and playable offline: register the service worker on real deployments
 // (not in dev, where it would cache stale modules, and not inside the desktop app).

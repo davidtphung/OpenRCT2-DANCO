@@ -42,8 +42,12 @@ test('login, build, simulate, save and continue', async ({ page }) => {
   await expect(page.getByTestId('rate-card')).toContainText('Texas');
   await expect(page.getByTestId('rate-card')).toContainText('OFFLINE (simulated)');
   await page.getByRole('radio', { name: 'Fixed Scenario Mode' }).click();
+  // Simple is the default level; Pro is one click away.
+  await expect(page.getByRole('radio', { name: 'Simple Mode' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Pro Mode' })).toBeVisible();
   await page.getByTestId('start-game').click();
   await expect(page.locator('canvas.map')).toBeVisible();
+  await expect(page.locator('.chip.speed')).toContainText('Simple');
   await page.waitForFunction(() => !!window.__plt);
 
   // --- buy a parcel through the UI

@@ -1029,6 +1029,84 @@ async function getHazards(lat, lon, fetchFn, now) {
   return report;
 }
 
+// server/market/conditions.ts
+var CONDITION_SOURCES = {
+  nwsPoints: "https://api.weather.gov/points/",
+  eiaOutages: "https://api.eia.gov/v2/nuclear-outages/us-nuclear-outages/data/",
+  userAgent: "PoweredLandTycoon/0.1 (educational game; https://poweredlandtycoon.com)",
+  ttlMs: 30 * 60 * 1e3
+};
+var cache2 = /* @__PURE__ */ new Map();
+async function getJson(fetchFn, url, headers) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12e3);
+  try {
+    const res = await fetchFn(url, { headers, signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+var rec = (v) => typeof v === "object" && v !== null ? v : {};
+async function getConditions(lat, lon, eiaKey, fetchFn, now) {
+  const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const hit = cache2.get(key);
+  if (hit && now() - hit.at < CONDITION_SOURCES.ttlMs) return hit.value;
+  const out = { asOf: new Date(now()).toISOString(), sources: [], isLive: false };
+  const problems = [];
+  await Promise.all([
+    (async () => {
+      try {
+        const headers = { "user-agent": CONDITION_SOURCES.userAgent, accept: "application/geo+json" };
+        const point = rec(rec(await getJson(fetchFn, `${CONDITION_SOURCES.nwsPoints}${lat.toFixed(4)},${lon.toFixed(4)}`, headers))["properties"]);
+        const hourly = typeof point["forecastHourly"] === "string" ? point["forecastHourly"] : null;
+        if (!hourly || !hourly.startsWith("https://api.weather.gov/")) throw new Error("no hourly forecast");
+        const periods = rec(rec(await getJson(fetchFn, hourly, headers))["properties"])["periods"];
+        const first = Array.isArray(periods) ? rec(periods[0]) : {};
+        const t = Number(first["temperature"]);
+        if (!Number.isFinite(t)) throw new Error("no temperature");
+        out.tempC = Math.round((first["temperatureUnit"] === "F" ? (t - 32) * 5 / 9 : t) * 10) / 10;
+        out.tempLabel = typeof first["shortForecast"] === "string" ? first["shortForecast"] : "";
+        out.sources.push("National Weather Service hourly forecast");
+      } catch (err) {
+        problems.push(`NWS: ${err instanceof Error ? err.message : "failed"}`);
+      }
+    })(),
+    (async () => {
+      if (!eiaKey) {
+        problems.push("EIA: missing EIA_API_KEY");
+        return;
+      }
+      try {
+        const u = new URL(CONDITION_SOURCES.eiaOutages);
+        u.searchParams.set("api_key", eiaKey);
+        u.searchParams.set("frequency", "daily");
+        u.searchParams.append("data[]", "capacity");
+        u.searchParams.append("data[]", "outage");
+        u.searchParams.append("data[]", "percentOutage");
+        u.searchParams.set("sort[0][column]", "period");
+        u.searchParams.set("sort[0][direction]", "desc");
+        u.searchParams.set("length", "1");
+        const rows = rec(rec(await getJson(fetchFn, u.toString(), { accept: "application/json" }))["response"])["data"];
+        const row = Array.isArray(rows) ? rec(rows[0]) : {};
+        let pct = Number(row["percentOutage"]);
+        if (!Number.isFinite(pct)) pct = Number(row["outage"]) / Number(row["capacity"]) * 100;
+        if (!Number.isFinite(pct)) throw new Error("no outage figure");
+        out.nuclearOutagePct = Math.round(pct * 10) / 10;
+        out.nuclearOutageAsOf = typeof row["period"] === "string" ? row["period"] : void 0;
+        out.sources.push("EIA US nuclear outages (daily)");
+      } catch (err) {
+        problems.push(`EIA nuclear outages: ${err instanceof Error && !err.message.includes("api_key") ? err.message : "failed"}`);
+      }
+    })()
+  ]);
+  out.isLive = out.sources.length > 0;
+  if (problems.length) out.note = problems.join("; ");
+  if (out.isLive) cache2.set(key, { at: now(), value: out });
+  return out;
+}
+
 // src/market/series.ts
 var DAY_MS2 = 864e5;
 var HOUR_MS = 36e5;
@@ -2552,14 +2630,14 @@ function build(env, deps) {
     new PjmProvider(providerDeps, pjmKey)
   ];
   const seeded2 = new SeededProvider(seed);
-  const cache2 = new TtlCache(now);
-  const chain = new MarketChain({ live, seeded: seeded2, cache: cache2, now, timeoutMs: providerDeps.timeoutMs });
+  const cache3 = new TtlCache(now);
+  const chain = new MarketChain({ live, seeded: seeded2, cache: cache3, now, timeoutMs: providerDeps.timeoutMs });
   const secrets = [eiaKey, fredKey, pjmKey, ercot.subscriptionKey, ercot.username, ercot.password].filter((s) => typeof s === "string" && s.length >= 6).sort((a, b) => b.length - a.length);
   const status = (ok) => ok ? "configured" : "missing-key";
   return {
     chain,
     seeded: seeded2,
-    cache: cache2,
+    cache: cache3,
     seed,
     now,
     status: {
@@ -2585,7 +2663,7 @@ function getContext(env, deps = {}) {
 }
 
 // server/market/handler.ts
-var ROUTES = ["health", "retail", "wholesale", "commodity", "gridmix", "history", "snapshot", "ratecard", "hazards"];
+var ROUTES = ["health", "retail", "wholesale", "commodity", "gridmix", "history", "snapshot", "ratecard", "hazards", "conditions"];
 var DISCLAIMER = "Educational simulation. Not financial advice.";
 var NO_STORE = "no-store";
 var DEGRADED_S_MAXAGE = 60;
@@ -2593,13 +2671,13 @@ function cacheControl(ttlSeconds, degraded) {
   const ttl = degraded ? Math.min(ttlSeconds, DEGRADED_S_MAXAGE) : ttlSeconds;
   return `public, s-maxage=${ttl}, stale-while-revalidate=${ttl * 2}`;
 }
-function json(status, body, cache2, redact = (t) => t, extra) {
+function json(status, body, cache3, redact = (t) => t, extra) {
   return new Response(redact(JSON.stringify(body)), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "access-control-allow-origin": "*",
-      "cache-control": cache2,
+      "cache-control": cache3,
       ...extra
     }
   });
@@ -2693,7 +2771,7 @@ async function ratecard(ctx, region) {
   const degraded = anyDegraded([retailIndustrial, retailCommercial, wholesale, gridMix, wholesaleHistory, retailHistory]);
   return json(200, body, cacheControl(TTL_SECONDS.wholesale, degraded), ctx.redact);
 }
-async function route(name, url, ctx) {
+async function route(name, url, ctx, env = {}) {
   const one = (result, ttl) => json(200, result.point, cacheControl(ttl, result.degraded), ctx.redact);
   switch (name) {
     case "health":
@@ -2722,6 +2800,13 @@ async function route(name, url, ctx) {
       return snapshot(ctx, ctx.seed(), regionParam(ctx.seed(), url));
     case "ratecard":
       return ratecard(ctx, regionParam(ctx.seed(), url));
+    case "conditions": {
+      const lat = Number(url.searchParams.get("lat"));
+      const lon = Number(url.searchParams.get("lon"));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < 15 || lat > 72 || lon < -180 || lon > -60) throw new BadRequest("lat and lon must be a US location");
+      const c = await getConditions(lat, lon, env["EIA_API_KEY"]?.trim() || void 0, (input, init) => globalThis.fetch(input, init), ctx.now);
+      return json(200, c, cacheControl(1800, !c.isLive), ctx.redact);
+    }
     case "hazards": {
       const lat = Number(url.searchParams.get("lat"));
       const lon = Number(url.searchParams.get("lon"));
@@ -2737,7 +2822,7 @@ async function handleMarketRequest(request2, env, deps) {
   if (request2.method !== "GET") return json(405, { error: "Method not allowed: use GET" }, NO_STORE, void 0, { allow: "GET" });
   try {
     const url = new URL(request2.url);
-    return await route(routeOf(url), url, getContext(env, deps));
+    return await route(routeOf(url), url, getContext(env, deps), env);
   } catch (err) {
     if (err instanceof BadRequest) return json(400, { error: err.message }, NO_STORE);
     console.error(`[market] unexpected ${err instanceof Error ? err.name : typeof err} while handling a request`);

@@ -3,6 +3,7 @@
 // calibrate prices to the market baseline and initialise the shared footprint.
 
 import { BAL, PLAYER_COLOR, region as regionOf, RIVALS, RIVAL, scenario as scenarioOf, SEED_DATE, COMMODITIES, TECHS } from './data';
+import { levelOf } from './level';
 import { stepOverlaysDaily, initFootprint } from './community';
 import { emptyLedger } from './economy';
 import { buildFleet, calibrateGrid } from './grid';
@@ -14,7 +15,7 @@ import { initMarket, refreshPrices } from './market';
 import { makeRng, shuffle } from './rng';
 import type { Firm, FirmLive, GameConfig, GameState, MarketBaseline, RegionDef } from './types';
 import { computeVp } from './victory';
-import { combineFx } from './weather';
+import { combineFx, seasonOf } from './weather';
 
 export const STATE_VERSION = 1;
 
@@ -104,12 +105,13 @@ export function newGame(cfg: GameConfig): GameState {
   const rivalIds = Array.isArray(scen.rivals) ? scen.rivals : shuffle(rng, RIVALS.map((r) => r.id)).slice(0, scen.rivals);
   const n = 1 + rivalIds.length;
   const techs = scen.allTech ? TECHS.map((t) => t.id) : [];
-  const startCash = scen.startCash ?? BAL.startCash;
+  const lv = levelOf({ cfg });
+  const startCash = (scen.startCash ?? BAL.startCash) * lv.startCash;
   const firms: Firm[] = [makeFirm(0, n, { defId: 'player', name: cfg.companyName || 'Your Company', short: 'YOU', color: PLAYER_COLOR, personality: 'player', isPlayer: true, cash: startCash, techs })];
   rivalIds.forEach((rid, i) => {
     const def = RIVAL[rid];
     if (!def) return;
-    firms.push(makeFirm(i + 1, n, { defId: def.id, name: def.name, short: def.short, color: def.color, personality: def.personality, isPlayer: false, cash: Math.min(startCash, BAL.startCash) * (scen.rivalHandicap ?? 1), techs }));
+    firms.push(makeFirm(i + 1, n, { defId: def.id, name: def.name, short: def.short, color: def.color, personality: def.personality, isPlayer: false, cash: Math.min(startCash / lv.startCash, BAL.startCash) * (scen.rivalHandicap ?? 1) * lv.rivalCash, techs }));
   });
 
   const { fleet, importCapMW } = buildFleet(reg);
@@ -173,6 +175,18 @@ export function newGame(cfg: GameConfig): GameState {
     if (!EVENT[live.event]) continue;
     logEvent(state, 'event', `Live from the real world: ${live.source} reports "${live.label}" for this region right now, so the game starts with it in effect.`, { learn: EVENT[live.event]!.learn });
     startEvent(state, live.event);
+  }
+  const cond = cfg.baseline.conditions;
+  if (cond?.tempC !== undefined && Number.isFinite(cond.tempC)) {
+    // How unusual today is: the real temperature against this region's seasonal normal.
+    const normal = reg.climate.meanC + reg.climate.seasonalAmpC * seasonOf(0);
+    state.weather.tempNoise = Math.max(-15, Math.min(15, cond.tempC - normal));
+    const d = state.weather.tempNoise;
+    logEvent(state, 'event', `Live weather: the National Weather Service has ${reg.name} at ${cond.tempC.toFixed(0)}°C (${cond.tempLabel || 'now'}), ${Math.abs(d).toFixed(0)}°C ${d >= 0 ? 'warmer' : 'colder'} than normal for the season. Demand and plant output start from today's real weather.`, { learn: EVENT[d >= 0 ? 'heat-wave' : 'winter-storm']?.learn });
+  }
+  if (cond?.nuclearOutagePct !== undefined && Number.isFinite(cond.nuclearOutagePct)) {
+    state.flags['liveNuclearOutagePct'] = Math.max(0, Math.min(60, cond.nuclearOutagePct));
+    logEvent(state, 'event', `Live from EIA: ${cond.nuclearOutagePct.toFixed(1)}% of US nuclear capacity is offline today (refuelling and repairs). For the first month, nuclear units in this region are out by the same amount above the usual ~8%.`, { learn: 'merit-order' });
   }
   logEvent(state, 'info', `Welcome to ${reg.name}. Open the Land office, bid on a powered parcel, then connect it with a substation.`, { learn: 'powered-land' });
   return state;

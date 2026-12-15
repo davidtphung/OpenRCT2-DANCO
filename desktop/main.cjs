@@ -65,6 +65,9 @@ function createWindow() {
   }
 }
 
+// The soundtrack starts with the game, without waiting for a click.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 app.whenReady().then(() => {
   protocol.handle('app', (request) => {
     const file = resolveFile(request.url);

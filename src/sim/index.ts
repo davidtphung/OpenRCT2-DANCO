@@ -3,6 +3,7 @@
 
 export * from './types';
 export * from './data';
+export { LEVELS, LEVEL_IDS, levelOf, type LevelMods } from './level';
 export { newGame, seedBaseline, STATE_VERSION } from './state';
 export { stepTick, stepTicks, ROLL_HOUR } from './tick';
 export { applyCommand } from './commands';

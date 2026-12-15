@@ -108,6 +108,9 @@ export function combineFx(state: GameState): Fx {
     if (e.strike && ev.firm >= 0 && ev.firm < n) fx.strike[ev.firm] = Math.min(fx.strike[ev.firm] as number, 1 - e.strike);
     if (e.cyber && ev.firm >= 0 && ev.firm < n) fx.cyber[ev.firm] = Math.min(fx.cyber[ev.firm] as number, 1 - e.cyber);
   }
+  // Real US nuclear outages at game start (EIA), above the ~8% the fleet model already assumes.
+  const liveNuke = state.flags['liveNuclearOutagePct'];
+  if (liveNuke && dayOf(state.tick) < 30) fx.fleetOutage['nuclear'] = Math.min(0.9, (fx.fleetOutage['nuclear'] ?? 0) + Math.max(0, liveNuke / 100 - 0.08));
   return fx;
 }
 

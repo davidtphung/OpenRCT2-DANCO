@@ -4,6 +4,7 @@
 // also trigger pollution events for everyone.
 
 import { BAL, bdef, EVENT, EVENTS, region as regionOf } from './data';
+import { levelOf } from './level';
 import { siteExposure } from './build';
 import { touch } from './derived';
 import { logEvent } from './log';
@@ -49,7 +50,7 @@ export function startEvent(state: GameState, id: string): void {
       if (b.state !== BState.On || bdef(b.type).cat === 'community') continue;
       // Where a site sits matters: river parcels flood, forest parcels burn.
       const exposure = siteExposure(state.parcels[b.parcel]?.type ?? 'plains', id);
-      if (chance(state.rng, Math.min(0.9, fx.damage * exposure))) {
+      if (chance(state.rng, Math.min(0.9, fx.damage * exposure * levelOf(state).damage))) {
         b.state = BState.Broken;
         b.days = randInt(state.rng, 4, 14);
         b.daysTotal = b.days;

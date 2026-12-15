@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { AuthError, type AuthUser, type CodeRequestResult, type LeaderboardEntry, type PlayerProfile, type SaveSummary } from '../platform';
-import { REGIONS, REGION, RIVAL, SCENARIOS, buildReport, dateLabel, netWorth, objectiveStatus, region as regionOf, scenario as scenarioOf, type GameState, type RegionDef, type ScenarioDef } from '../sim';
+import { LEVELS, LEVEL_IDS, type Level, REGIONS, REGION, RIVAL, SCENARIOS, buildReport, dateLabel, netWorth, objectiveStatus, region as regionOf, scenario as scenarioOf, type GameState, type RegionDef, type ScenarioDef } from '../sim';
 import { fetchSnapshot, seededSnapshot } from '../market/client';
 import { badgeOf, type DataPoint, type MarketSnapshot } from '../market/types';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
@@ -439,11 +439,13 @@ export interface NewGameChoice {
   mode: 'real' | 'fixed';
   seed: number;
   companyName: string;
+  level: Level;
 }
 
 export function NewGameScreen(props: { kind: 'standard' | 'scenarios'; initial?: Partial<NewGameChoice>; defaultCompany: string; onStart: (c: NewGameChoice) => void; onBack: () => void; busy: boolean }) {
   const list = props.kind === 'standard' ? SCENARIOS.filter((s) => s.kind === 'standard') : SCENARIOS.filter((s) => s.kind !== 'standard');
   const [scenarioId, setScenarioId] = useState(props.initial?.scenarioId ?? list[0]!.id);
+  const [level, setLevel] = useState<Level>(props.initial?.level ?? ((localStorage.getItem('plt.level') as Level | null) === 'pro' ? 'pro' : 'simple'));
   const scen: ScenarioDef = scenarioOf(scenarioId);
   const [regionId, setRegionId] = useState(props.initial?.regionId ?? scen.regionId ?? 'texas');
   const [mode, setMode] = useState<'real' | 'fixed'>(props.initial?.mode ?? 'real');
@@ -497,7 +499,16 @@ export function NewGameScreen(props: { kind: 'standard' | 'scenarios'; initial?:
               <UsMap selected={regionId} onSelect={setRegionId} />
             )}
             <p class="muted">{regionOf(effRegion).tagline}</p>
-            <h3>3. Market data</h3>
+            <h3>3. Level</h3>
+            <div class="row" role="radiogroup" aria-label="Level">
+              {LEVEL_IDS.map((id) => (
+                <button key={id} class={`btn ${level === id ? 'on' : ''}`} role="radio" aria-checked={level === id} data-level={id} onClick={() => { setLevel(id); localStorage.setItem('plt.level', id); }}>
+                  {LEVELS[id].label} Mode
+                </button>
+              ))}
+            </div>
+            <p class="dim">{LEVELS[level].blurb}</p>
+            <h3>4. Market data</h3>
             <div class="row" role="radiogroup" aria-label="Market data mode">
               <button class={`btn ${effMode === 'real' ? 'on' : ''}`} role="radio" aria-checked={effMode === 'real'} disabled={!!scen.fixed} onClick={() => setMode('real')}>
                 Real-World Mode
@@ -529,7 +540,7 @@ export function NewGameScreen(props: { kind: 'standard' | 'scenarios'; initial?:
               style={{ fontSize: '1.15em', padding: '0.6em 1em' }}
               disabled={props.busy}
               data-testid="start-game"
-              onClick={() => props.onStart({ scenarioId, regionId: effRegion, mode: effMode, seed, companyName: company.trim() || 'Your Company' })}
+              onClick={() => props.onStart({ scenarioId, regionId: effRegion, mode: effMode, seed, companyName: company.trim() || 'Your Company', level })}
             >
               {props.busy ? 'Fetching market data…' : 'Start'}
             </button>
@@ -556,7 +567,8 @@ export function ReportScreen(props: { state: GameState; user: AuthUser; displayN
     void (async () => {
       if (s.outcome.status === 'playing') return;
       try {
-        if (s.cfg.baseline.mode === 'fixed' && scen.kind !== 'sandbox') {
+        if (s.cfg.level === 'simple') setBoardNote('Leaderboards only count Pro Mode runs, so this Simple Mode run was not submitted.');
+        else if (s.cfg.baseline.mode === 'fixed' && scen.kind !== 'sandbox') {
           await leaderboard.submit({ scenarioId: scen.id, seed: String(s.cfg.seed), mode: 'fixed', userId: props.user.id, displayName: props.displayName, vp: firm.vp.total, netWorth: Math.round(netWorth(s, firm)), days: rep.days, footprintPeak: Math.round(rep.footprintPeak) });
           setBoardNote('Your run was added to the leaderboard for this scenario.');
         } else setBoardNote('Leaderboards only count Fixed Scenario Mode runs, so this Real-World Mode run was not submitted.');

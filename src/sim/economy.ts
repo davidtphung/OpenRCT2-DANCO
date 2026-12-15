@@ -3,6 +3,7 @@
 // the nuclear decommissioning fund and bankruptcy.
 
 import { BAL, bdef, region as regionOf } from './data';
+import { levelOf } from './level';
 import { derived, landValueOf, loanLimit, touch } from './derived';
 import { logEvent } from './log';
 import { BState, type CmdResult, type Firm, type GameState, type Ledger } from './types';
@@ -125,7 +126,7 @@ export function monthlyFinance(state: GameState): void {
   for (const firm of state.firms) {
     if (!firm.alive) continue;
     const d = D[firm.id]!;
-    const rate = BAL.interestRate + (firm.reputation < 40 ? 0.02 : 0);
+    const rate = (BAL.interestRate + (firm.reputation < 40 ? 0.02 : 0)) * levelOf(state).interest;
     const interest = (firm.loan * rate) / 12;
     const tax = ((d.bookValue + landValueOf(state, firm.id)) * reg.incentives.propertyTaxRate) / 12;
     firm.cash -= interest + tax;

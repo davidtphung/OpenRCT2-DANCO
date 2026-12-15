@@ -5,6 +5,7 @@
 
 import { findCommodity, findRegion } from '../../src/market/seeded.js';
 import { getHazards } from './hazards.js';
+import { getConditions } from './conditions.js';
 import type { RegionSeed, SeedData } from '../../src/market/seeded.js';
 import { trendsOf } from '../../src/market/series.js';
 import { assembleSnapshot, carbonIntensityOf } from '../../src/market/snapshot.js';
@@ -14,7 +15,7 @@ import type { ChainResult } from './chain.js';
 import { getContext } from './context.js';
 import type { Env, MarketContext, MarketDeps } from './context.js';
 
-const ROUTES = ['health', 'retail', 'wholesale', 'commodity', 'gridmix', 'history', 'snapshot', 'ratecard', 'hazards'] as const;
+const ROUTES = ['health', 'retail', 'wholesale', 'commodity', 'gridmix', 'history', 'snapshot', 'ratecard', 'hazards', 'conditions'] as const;
 const DISCLAIMER = 'Educational simulation. Not financial advice.';
 const NO_STORE = 'no-store';
 /**
@@ -143,7 +144,7 @@ async function ratecard(ctx: MarketContext, region: RegionSeed): Promise<Respons
   return json(200, body, cacheControl(TTL_SECONDS.wholesale, degraded), ctx.redact);
 }
 
-async function route(name: string, url: URL, ctx: MarketContext): Promise<Response> {
+async function route(name: string, url: URL, ctx: MarketContext, env: Env = {}): Promise<Response> {
   const one = <T>(result: ChainResult<T>, ttl: number): Response => json(200, result.point, cacheControl(ttl, result.degraded), ctx.redact);
   switch (name) {
     case 'health':
@@ -173,6 +174,13 @@ async function route(name: string, url: URL, ctx: MarketContext): Promise<Respon
       return snapshot(ctx, ctx.seed(), regionParam(ctx.seed(), url));
     case 'ratecard':
       return ratecard(ctx, regionParam(ctx.seed(), url));
+    case 'conditions': {
+      const lat = Number(url.searchParams.get('lat'));
+      const lon = Number(url.searchParams.get('lon'));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < 15 || lat > 72 || lon < -180 || lon > -60) throw new BadRequest('lat and lon must be a US location');
+      const c = await getConditions(lat, lon, env['EIA_API_KEY']?.trim() || undefined, (input, init) => globalThis.fetch(input, init), ctx.now);
+      return json(200, c, cacheControl(1800, !c.isLive), ctx.redact);
+    }
     case 'hazards': {
       const lat = Number(url.searchParams.get('lat'));
       const lon = Number(url.searchParams.get('lon'));
@@ -193,7 +201,7 @@ export async function handleMarketRequest(request: Request, env: Env, deps?: Mar
   if (request.method !== 'GET') return json(405, { error: 'Method not allowed: use GET' }, NO_STORE, undefined, { allow: 'GET' });
   try {
     const url = new URL(request.url);
-    return await route(routeOf(url), url, getContext(env, deps));
+    return await route(routeOf(url), url, getContext(env, deps), env);
   } catch (err) {
     if (err instanceof BadRequest) return json(400, { error: err.message }, NO_STORE);
     // Deliberately no detail, in the log or the answer: an unexpected error's message is not

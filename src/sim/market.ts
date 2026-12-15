@@ -8,6 +8,7 @@
 // financial advice.
 
 import { BAL, bdef, COMMODITIES, COMMODITY, EVENT, scenario as scenarioOf } from './data';
+import { levelOf } from './level';
 import { derived } from './derived';
 import { drawEvent } from './events';
 import { logEvent } from './log';
@@ -69,7 +70,7 @@ export function stepMarketDaily(state: GameState, fx: Fx): void {
   const m = state.market;
   for (const c of COMMODITIES) {
     if (c.derived) continue;
-    const vol = c.volatility ?? 0.015;
+    const vol = (c.volatility ?? 0.015) * levelOf(state).priceVol;
     const rev = c.reversion ?? 0.006;
     m.dev[c.symbol] = Math.max(-1.2, Math.min(1.2, (m.dev[c.symbol] ?? 0) * (1 - rev) + vol * randNorm(state.rng)));
   }

@@ -5,6 +5,7 @@
 // through exactly the same functions.
 
 import { spawnTruck, isRoadTile } from './agents';
+import { levelOf } from './level';
 import { BAL, bdef, region as regionOf, scenario as scenarioOf } from './data';
 import { byUid, derived, touch } from './derived';
 import { logEvent } from './log';
@@ -72,7 +73,7 @@ export function permitDaysFor(state: GameState, firm: Firm, def: BuildingDef): n
     const trust = (derived(state)[firm.id]?.fx.nuclearTrust ?? 0) / 100;
     days *= Math.max(0.6, 1.6 - reg.nuclearClimate - trust);
   }
-  days *= combineFx(state).permitMult;
+  days *= combineFx(state).permitMult * levelOf(state).permitDays;
   return Math.max(1, Math.round(days));
 }
 
@@ -422,7 +423,7 @@ export function stepConstruction(state: GameState): void {
         changed = true;
       }
     } else if (b.state === BState.Build) {
-      if (b.days > 1 || (b.trucks ?? 0) === 0) b.days -= fx.buildSlow;
+      if (b.days > 1 || (b.trucks ?? 0) === 0) b.days -= fx.buildSlow * levelOf(state).buildSpeed;
       if (b.days <= 0 && (b.trucks ?? 0) === 0) {
         b.state = BState.On;
         b.days = 0;
@@ -461,7 +462,8 @@ export function stepConstruction(state: GameState): void {
  */
 function stepProtests(state: GameState): void {
   for (const firm of state.firms) {
-    if (!firm.alive || firm.opinion >= 32) continue;
+    const lv = levelOf(state);
+    if (!firm.alive || firm.opinion >= lv.protestBelow) continue;
     if (!chance(state.rng, 0.012 + (32 - firm.opinion) * 0.0015)) continue;
     let target: Building | undefined;
     let worst = 0;
@@ -475,7 +477,7 @@ function stepProtests(state: GameState): void {
       }
     }
     if (!target) continue;
-    const delay = Math.round(12 + (32 - firm.opinion) * 0.8);
+    const delay = Math.round((12 + (32 - firm.opinion) * 0.8) * lv.protestDelay);
     target.days += delay;
     target.daysTotal += delay;
     logEvent(

@@ -19,7 +19,10 @@ function allPoints(s: MarketSnapshot): DataPoint<unknown>[] {
 }
 
 /** The real handler with no keys, as the browser would reach it. */
-const server = fakeFetch((call) => handleMarketRequest(new Request(call.url), {}));
+// Upstream data sources are unreachable here, so the server falls back to its seed data
+// (keyless sources such as ERCOT's public page would otherwise answer live).
+const offlineUpstream = (() => Promise.reject(new TypeError('offline'))) as typeof fetch;
+const server = fakeFetch((call) => handleMarketRequest(new Request(call.url), {}, { fetch: offlineUpstream }));
 
 describe('seededSnapshot / fixedSnapshot', () => {
   it('is deterministic and covers every commodity symbol (not the derived goods)', () => {

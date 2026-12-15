@@ -609,6 +609,8 @@ export interface MarketBaseline {
   provenance: Record<string, Provenance>;
   /** Real hazards in effect at game start (NWS alerts, USGS quakes), Real-World Mode only. */
   liveEvents?: { event: string; label: string; source: string }[];
+  /** Real conditions right now: local temperature (NWS) and US nuclear capacity offline (EIA). */
+  conditions?: { tempC?: number; tempLabel?: string; nuclearOutagePct?: number; sources: string[] };
 }
 
 export interface GameConfig {
@@ -617,7 +619,11 @@ export interface GameConfig {
   scenarioId: string;
   companyName: string;
   baseline: MarketBaseline;
+  /** Simple or Pro. Absent in saves made before levels existed (played as Pro). */
+  level?: Level;
 }
+
+export type Level = 'simple' | 'pro';
 
 export interface UndoEntry {
   kind: 'build' | 'demolish' | 'road';

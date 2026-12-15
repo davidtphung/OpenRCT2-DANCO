@@ -19,7 +19,7 @@ function linkChoice(): Partial<NewGameChoice> | null {
   if (!scenarioId || !SCENARIO[scenarioId]) return null;
   const regionId = q.get('region');
   const seed = Number(q.get('seed'));
-  return { scenarioId, regionId: regionId && REGION[regionId] ? regionId : undefined, seed: Number.isFinite(seed) && seed > 0 ? seed : undefined, mode: q.get('mode') === 'real' ? 'real' : 'fixed' };
+  return { scenarioId, regionId: regionId && REGION[regionId] ? regionId : undefined, seed: Number.isFinite(seed) && seed > 0 ? seed : undefined, mode: q.get('mode') === 'real' ? 'real' : 'fixed', level: q.get('level') === 'pro' ? 'pro' : q.get('level') === 'simple' ? 'simple' : undefined };
 }
 
 export function App() {
@@ -137,7 +137,7 @@ export function App() {
     setError('');
     try {
       const { baseline } = await baselineFor(c.regionId, c.mode);
-      const state = newGame({ seed: c.seed, regionId: c.regionId, scenarioId: c.scenarioId, companyName: c.companyName, baseline });
+      const state = newGame({ seed: c.seed, regionId: c.regionId, scenarioId: c.scenarioId, companyName: c.companyName, baseline, level: c.level });
       saveIdRef.current = undefined;
       if (profile) {
         const next = { ...profile, companyName: c.companyName, stats: { ...profile.stats, gamesStarted: profile.stats.gamesStarted + 1 } };
