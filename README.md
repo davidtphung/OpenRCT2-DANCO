@@ -21,7 +21,7 @@ the images.
 **Live:** https://sere.davidtphung.com/OpenRCT2-DANCO/ (GitHub Pages; `https://davidtphung.github.io/OpenRCT2-DANCO/` redirects there).
 
 - **Install as an app.** In Chrome or Edge use the install icon in the address bar; in Safari on a Mac use File, Add to Dock. After the first visit it launches in its own window and plays with no network.
-- **Mac download.** A `.dmg` is built by a GitHub Actions workflow when a `v*` tag is pushed and attached to the repository's Releases page. See `desktop/README.md`: it is unsigned, and no build has been verified on a Mac yet.
+- **Mac download.** `.dmg` files for Apple Silicon and Intel are on the [Releases page](https://github.com/davidtphung/OpenRCT2-DANCO/releases), built by GitHub Actions on a macOS runner. The app is unsigned and not notarized, so macOS asks for confirmation the first time (right-click, Open), and it has not been launched on a real Mac by its author. See `desktop/README.md`.
 - **Sound.** Synthesised effects, plus an optional generative soundtrack (the ♪ button in the top bar).
 
 > Educational simulation. Not financial advice. Every number in `/data` is

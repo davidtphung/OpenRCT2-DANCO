@@ -10,7 +10,7 @@
     "sync": "node -e \"const fs=require('fs');fs.rmSync('app',{recursive:true,force:true});fs.cpSync('../dist','app',{recursive:true})\"",
     "start": "npm run sync && electron .",
     "smoke": "npm run sync && electron . --smoke --no-sandbox",
-    "dist:mac": "npm run sync && electron-builder --mac dmg --publish never"
+    "dist:mac": "npm run sync && electron-builder --mac dmg --arm64 --x64 --publish never"
   },
   "devDependencies": {
     "electron": "^39.0.0",

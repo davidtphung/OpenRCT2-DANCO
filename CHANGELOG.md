@@ -10,7 +10,8 @@ works, what is reduced or stubbed, and how to run it.
 - Works: web app manifest, icons and a service worker; after one visit the game installs and plays offline (covered by a Playwright test). Fixed during testing: cached scripts were not matched offline because of a `Vary` header.
 - Works: optional generative soundtrack synthesised in the browser.
 - Works on Linux only: Electron desktop shell (`desktop/`), smoke-tested under a virtual display.
-- Unverified: the macOS `.dmg` workflow (`.github/workflows/mac-app.yml`). It has not run; the app is unsigned and not notarized.
+- Built in CI: the macOS `.dmg` (`.github/workflows/mac-app.yml`) builds on GitHub's macOS runner and is published as release v0.1.0. Unverified: launching it on a Mac. The app is unsigned and not notarized.
+- CI (`.github/workflows/ci.yml`) passes on GitHub: type-check, lint, unit tests and the Playwright tests.
 - Blocked: Vercel project creation (403 from the connector), so the `/api/market` backend is not deployed. `poweredlandtycoon.com` still shows a registrar parking page; DNS has to be changed by the domain owner.
 - Docs: `docs/ARCHITECTURE.md` scores the engine against ten RCT-derived principles and lists the next milestone (peep entities with needs and thoughts).
 
