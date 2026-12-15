@@ -29,6 +29,8 @@ function marketApiPlugin(): Plugin {
 }
 
 export default defineConfig({
+  // Relative asset paths so the same build works at a domain root and under a sub-path (GitHub Pages).
+  base: './',
   plugins: [preact(), marketApiPlugin()],
   resolve: {
     alias: { '@': r('./src'), '@data': r('./data'), '@server': r('./server') },
