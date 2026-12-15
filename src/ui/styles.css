@@ -306,3 +306,11 @@ button.chip:hover { border-color: var(--accent); }
 .music-vol { gap: 8px; margin: 2px 0 6px; flex-wrap: nowrap; }
 .music-vol input { flex: 1 1 auto; min-width: 0; }
 .music-vol .num { width: 3.2em; text-align: right; }
+
+/* ---------- ask the advisor */
+.ask-advisor input { min-width: 0; }
+.ask-chips .btn { text-align: left; }
+.ask-turn { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 6px; }
+.ask-q { font-weight: 700; }
+.ask-a { margin: 4px 0; line-height: 1.45; }
+.side .panel { max-height: calc(100vh - 140px); }

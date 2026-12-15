@@ -102,7 +102,7 @@ describe('handleMarketRequest without keys: everything is the seeded baseline', 
     expect((await get('/api/market/health')).body).toEqual({
       ok: true,
       time: new Date(NOW).toISOString(),
-      providers: { eia: 'missing-key', fred: 'missing-key', ercot: 'missing-key', pjm: 'missing-key', caiso: 'no-key-needed', vast: 'no-key-needed' },
+      providers: { eia: 'missing-key', fred: 'missing-key', ercot: 'missing-key', pjm: 'missing-key', caiso: 'no-key-needed', vast: 'no-key-needed', openrouter: 'missing-key' },
       cache: { entries: 0 },
     });
   });

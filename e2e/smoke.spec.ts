@@ -50,6 +50,10 @@ test('login, build, simulate, save and continue', async ({ page }) => {
   await expect(page.locator('canvas.map')).toBeVisible();
   await expect(page.locator('.chip.speed')).toContainText('Simple');
   // The soundtrack playlist lists every track.
+  // Ask the advisor: a common rules question gets an instant built-in answer.
+  await page.getByTestId('ask-input').fill('Do I need a substation in a new lot if I have one nearby?');
+  await page.getByTestId('ask-send').click();
+  await expect(page.getByTestId('ask-quick')).toContainText('net out across all your parcels');
   await page.getByTestId('playlist-btn').click();
   await expect(page.getByTestId('playlist')).toContainText('Grid Online');
   await expect(page.getByTestId('playlist').locator('li')).toHaveCount(20);

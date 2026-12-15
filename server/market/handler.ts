@@ -7,6 +7,7 @@ import { findCommodity, findRegion } from '../../src/market/seeded.js';
 import { getHazards } from './hazards.js';
 import { getConditions } from './conditions.js';
 import { getGpuBoard } from './gpuBoard.js';
+import { AdvisorError, askAdvisor } from './advisor.js';
 import type { RegionSeed, SeedData } from '../../src/market/seeded.js';
 import { trendsOf } from '../../src/market/series.js';
 import { assembleSnapshot, carbonIntensityOf } from '../../src/market/snapshot.js';
@@ -16,7 +17,7 @@ import type { ChainResult } from './chain.js';
 import { getContext } from './context.js';
 import type { Env, MarketContext, MarketDeps } from './context.js';
 
-const ROUTES = ['health', 'retail', 'wholesale', 'commodity', 'gridmix', 'history', 'snapshot', 'ratecard', 'hazards', 'conditions', 'gpus'] as const;
+const ROUTES = ['health', 'retail', 'wholesale', 'commodity', 'gridmix', 'history', 'snapshot', 'ratecard', 'hazards', 'conditions', 'gpus', 'advisor'] as const;
 const DISCLAIMER = 'Educational simulation. Not financial advice.';
 const NO_STORE = 'no-store';
 /**
@@ -150,7 +151,7 @@ async function route(name: string, url: URL, ctx: MarketContext, env: Env = {}):
   switch (name) {
     case 'health':
       // Not cached: it reports this instance's state right now.
-      return json(200, { ok: true, time: new Date(ctx.now()).toISOString(), providers: ctx.status, cache: { entries: ctx.cache.size } }, NO_STORE);
+      return json(200, { ok: true, time: new Date(ctx.now()).toISOString(), providers: { ...ctx.status, openrouter: env['OPENROUTER_API_KEY']?.trim() ? 'configured' : 'missing-key' }, cache: { entries: ctx.cache.size } }, NO_STORE);
     case 'retail':
       return one(await ctx.chain.retail(regionParam(ctx.seed(), url), sectorParam(url)), TTL_SECONDS.retail);
     case 'wholesale':
@@ -175,6 +176,9 @@ async function route(name: string, url: URL, ctx: MarketContext, env: Env = {}):
       return snapshot(ctx, ctx.seed(), regionParam(ctx.seed(), url));
     case 'ratecard':
       return ratecard(ctx, regionParam(ctx.seed(), url));
+    case 'advisor':
+      // GET: is the AI advisor set up? (the key itself never leaves the server)
+      return json(200, { configured: !!env['OPENROUTER_API_KEY']?.trim() }, NO_STORE);
     case 'gpus': {
       const board = await getGpuBoard((input, init) => globalThis.fetch(input, init), ctx.now);
       return json(200, board, cacheControl(1200, !board.isLive), ctx.redact);
@@ -203,6 +207,26 @@ async function route(name: string, url: URL, ctx: MarketContext, env: Env = {}):
  * The provider list, cache and chain are built once per `env` object and reused (see context.ts).
  */
 export async function handleMarketRequest(request: Request, env: Env, deps?: MarketDeps): Promise<Response> {
+  if (request.method === 'POST' && routeOf(new URL(request.url)) === 'advisor') {
+    try {
+      const raw = await request.text();
+      if (raw.length > 12_000) return json(413, { error: 'Question too long.' }, NO_STORE);
+      let input: { question?: unknown; context?: unknown } = {};
+      try {
+        input = JSON.parse(raw) as typeof input;
+      } catch {
+        return json(400, { error: 'Send JSON: { question, context }' }, NO_STORE);
+      }
+      const ip = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+      const fetchFn = deps?.fetch ?? ((i: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(i, init));
+      const ans = await askAdvisor(input, env, ip, fetchFn, (deps?.now ?? Date.now)());
+      return json(200, ans, NO_STORE);
+    } catch (err) {
+      if (err instanceof AdvisorError) return json(err.status, { error: err.message }, NO_STORE);
+      console.error('[advisor] unexpected error');
+      return json(500, { error: 'Advisor error' }, NO_STORE);
+    }
+  }
   if (request.method !== 'GET') return json(405, { error: 'Method not allowed: use GET' }, NO_STORE, undefined, { allow: 'GET' });
   try {
     const url = new URL(request.url);

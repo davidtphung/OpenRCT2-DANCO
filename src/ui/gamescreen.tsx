@@ -3,6 +3,7 @@
 // top bar, build palette, inspector, advisor, toasts and tutorial. All changes
 // to the game go through `game.exec(command)`.
 
+import { AskAdvisor } from './AskAdvisor';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   BAL,
@@ -941,6 +942,7 @@ function Advisor(props: { state: GameState; onOpen: (id: WinId) => void }) {
           )}
         </p>
       ))}
+      <AskAdvisor state={props.state} />
     </div>
   );
 }

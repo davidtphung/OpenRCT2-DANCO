@@ -17,7 +17,8 @@ Deno.serve((request: Request) => {
   const at = url.pathname.indexOf('/api/market');
   url.pathname = at >= 0 ? url.pathname.slice(at) : '/api/market';
   if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type', 'access-control-allow-methods': 'GET, OPTIONS' } });
+    return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' } });
   }
-  return handleMarketRequest(new Request(url, { method: request.method, headers: request.headers }), Deno.env.toObject());
+  const forward = async () => new Request(url, { method: request.method, headers: request.headers, body: request.method === 'POST' ? await request.text() : undefined });
+  return forward().then((r) => handleMarketRequest(r, Deno.env.toObject()));
 });
