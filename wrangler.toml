@@ -1,0 +1,7 @@
+# Cloudflare Pages configuration for Powered Land Tycoon.
+# Build command: npm run build     Output directory: dist     Production branch: powered-land
+name = "powered-land-tycoon"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-06-01"
+# The CAISO provider unzips responses with node:zlib.
+compatibility_flags = ["nodejs_compat"]

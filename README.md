@@ -119,24 +119,19 @@ the leaderboard accepts.
 
 ## Deploying
 
-GitHub Pages is live (it switched on when the `gh-pages` branch was pushed). The
-Vercel route adds the market backend and needs the owner to create the project.
+**Live now:** GitHub Pages serves the static game at https://poweredlandtycoon.com/ (no backend, so market data is simulated).
 
-**GitHub Pages (static, no backend).** A production build is on the `gh-pages`
-branch and served from it. Without the backend the game
-uses seed data and labels it OFFLINE (simulated). To refresh the branch after
-changes, rebuild and replace its contents with `dist/` plus an empty `.nojekyll`.
+**Cloudflare Pages (game + live market backend, free, commercial use allowed).** The repository is ready: `wrangler.toml` and `functions/api/market/[[route]].ts` run the same backend on Cloudflare, tested locally with `npx wrangler pages dev dist`. To turn it on:
 
-**Vercel (with the `/api/market` backend).** Import the repository as a new
-project, then set Settings, Git, Production Branch to `powered-land` and
-redeploy. `vercel.json` configures the Vite build and the function. Add any keys
-from `.env.example` as environment variables to turn on live data.
+1. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → pick `davidtphung/OpenRCT2-DANCO`.
+2. Production branch `powered-land`, build command `npm run build`, output directory `dist`. Save and deploy.
+3. Settings → Variables and Secrets: add `EIA_API_KEY` (free from eia.gov/opendata) as a secret. Optional: `FRED_API_KEY`, `ERCOT_*`. Redeploy.
+4. Check `https://<project>.pages.dev/api/market/health`: providers with keys show `configured`.
+5. To serve it at poweredlandtycoon.com: Custom domains → add the domain and follow Cloudflare's DNS instructions (this replaces the GitHub Pages records).
 
-**Custom domain.** Add the domain in the host's settings and create the DNS
-records it shows at your registrar. For GitHub Pages on an apex domain those are
-four A records (185.199.108.153, 185.199.109.153, 185.199.110.153,
-185.199.111.153) and a `www` CNAME to `davidtphung.github.io`; for Vercel, use
-the records Vercel displays for the project.
+**Vercel** also works (`vercel.json`), but its free plan does not allow commercial use.
+
+**Custom domain on GitHub Pages:** four A records for `@` (185.199.108.153, .109.153, .110.153, .111.153) and a `www` CNAME to `davidtphung.github.io`.
 
 ## Documents
 
