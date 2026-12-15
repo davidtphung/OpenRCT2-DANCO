@@ -7,6 +7,8 @@ import { stepOverlaysDaily, initFootprint } from './community';
 import { emptyLedger } from './economy';
 import { buildFleet, calibrateGrid } from './grid';
 import { logEvent } from './log';
+import { startEvent } from './events';
+import { EVENT } from './data';
 import { generateMap } from './mapgen';
 import { initMarket, refreshPrices } from './market';
 import { makeRng, shuffle } from './rng';
@@ -167,6 +169,11 @@ export function newGame(cfg: GameConfig): GameState {
   for (const sym of Object.keys(state.market.hist)) state.market.hist[sym] = [state.market.prices[sym] ?? 0];
   stepOverlaysDaily(state);
   computeVp(state);
+  for (const live of cfg.baseline.liveEvents ?? []) {
+    if (!EVENT[live.event]) continue;
+    logEvent(state, 'event', `Live from the real world: ${live.source} reports "${live.label}" for this region right now, so the game starts with it in effect.`, { learn: EVENT[live.event]!.learn });
+    startEvent(state, live.event);
+  }
   logEvent(state, 'info', `Welcome to ${reg.name}. Open the Land office, bid on a powered parcel, then connect it with a substation.`, { learn: 'powered-land' });
   return state;
 }

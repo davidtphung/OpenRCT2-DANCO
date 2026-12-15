@@ -607,6 +607,8 @@ export interface MarketBaseline {
   commodities: Record<string, number>;
   seasonal: Record<string, number[]>;
   provenance: Record<string, Provenance>;
+  /** Real hazards in effect at game start (NWS alerts, USGS quakes), Real-World Mode only. */
+  liveEvents?: { event: string; label: string; source: string }[];
 }
 
 export interface GameConfig {

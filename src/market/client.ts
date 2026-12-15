@@ -179,3 +179,30 @@ export function defaultMarketBase(): string {
   const env = (import.meta as { env?: Record<string, string | undefined> }).env;
   return env?.VITE_MARKET_API_BASE?.trim() ?? '';
 }
+
+export interface LiveHazard {
+  event: string;
+  label: string;
+  source: string;
+}
+
+/** Real hazards near a location (NWS alerts, USGS quakes) from the market backend. Never rejects. */
+export async function fetchHazards(lat: number, lon: number, opts?: { fetch?: typeof fetch; timeoutMs?: number; baseUrl?: string }): Promise<LiveHazard[]> {
+  const f = opts?.fetch ?? globalThis.fetch.bind(globalThis);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), opts?.timeoutMs ?? 5000);
+  try {
+    const base = (opts?.baseUrl ?? defaultMarketBase()).replace(/\/+$/, '');
+    const res = await f(`${base}/api/market/hazards?lat=${lat}&lon=${lon}`, { signal: ctrl.signal });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { signals?: unknown };
+    if (!Array.isArray(body.signals)) return [];
+    return body.signals
+      .filter((s): s is { event: string; label: string; source: string } => typeof s === 'object' && s !== null && typeof (s as { event?: unknown }).event === 'string' && typeof (s as { label?: unknown }).label === 'string')
+      .map((s) => ({ event: s.event, label: s.label, source: String(s.source ?? '') }));
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}

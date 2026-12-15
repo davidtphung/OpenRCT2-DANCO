@@ -961,6 +961,74 @@ function seededHistory(seed, req) {
   return seeded(points, "cents/kWh", seed.regionsSeedDate, SEED_SOURCE_REGIONS, NOTE_SIMULATED_HISTORY);
 }
 
+// server/market/hazards.ts
+var HAZARD_SOURCES = {
+  nws: "https://api.weather.gov/alerts/active",
+  usgs: "https://earthquake.usgs.gov/fdsnws/event/1/query",
+  userAgent: "PoweredLandTycoon/0.1 (educational game; https://poweredlandtycoon.com)",
+  quakeMinMagnitude: 5,
+  quakeRadiusKm: 300,
+  ttlMs: 15 * 60 * 1e3
+};
+var NWS_TO_EVENT = [
+  [/^(excessive|extreme) heat|^heat advisory/i, "heat-wave"],
+  [/^(winter storm|blizzard|ice storm|extreme cold)/i, "winter-storm"],
+  [/^(hurricane|tropical storm)/i, "hurricane"],
+  [/^(red flag|fire weather|fire warning)/i, "wildfire"],
+  [/^(flash flood|flood) warning/i, "flood"]
+];
+var cache = /* @__PURE__ */ new Map();
+function str(v) {
+  return typeof v === "string" && v.length > 0 ? v : null;
+}
+async function getHazards(lat, lon, fetchFn, now) {
+  const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const hit = cache.get(key);
+  if (hit && now() - hit.at < HAZARD_SOURCES.ttlMs) return hit.report;
+  const signals = [];
+  const failures = [];
+  const headers = { "user-agent": HAZARD_SOURCES.userAgent, accept: "application/geo+json" };
+  await Promise.all([
+    (async () => {
+      try {
+        const res = await fetchFn(`${HAZARD_SOURCES.nws}?point=${lat.toFixed(4)},${lon.toFixed(4)}`, { headers });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = await res.json();
+        for (const f of body.features ?? []) {
+          const label = str(f.properties?.["event"]);
+          if (!label) continue;
+          const match = NWS_TO_EVENT.find(([re]) => re.test(label));
+          if (match && !signals.some((s) => s.event === match[1])) signals.push({ event: match[1], label, source: "NWS", until: str(f.properties?.["ends"]) ?? str(f.properties?.["expires"]) });
+        }
+      } catch (err) {
+        failures.push(`NWS: ${err instanceof Error ? err.message : "failed"}`);
+      }
+    })(),
+    (async () => {
+      try {
+        const start = new Date(now() - 7 * 864e5).toISOString().slice(0, 10);
+        const q = `format=geojson&starttime=${start}&minmagnitude=${HAZARD_SOURCES.quakeMinMagnitude}&latitude=${lat}&longitude=${lon}&maxradiuskm=${HAZARD_SOURCES.quakeRadiusKm}`;
+        const res = await fetchFn(`${HAZARD_SOURCES.usgs}?${q}`, { headers: { "user-agent": HAZARD_SOURCES.userAgent } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = await res.json();
+        const quake = (body.features ?? [])[0]?.properties;
+        if (quake) signals.push({ event: "earthquake", label: `M${String(quake["mag"])} earthquake, ${String(quake["place"] ?? "nearby")}`, source: "USGS", until: null });
+      } catch (err) {
+        failures.push(`USGS: ${err instanceof Error ? err.message : "failed"}`);
+      }
+    })()
+  ]);
+  const report = {
+    signals,
+    asOf: new Date(now()).toISOString(),
+    sources: ["National Weather Service active alerts", "USGS earthquakes (M5+, 300 km, 7 days)"],
+    isLive: failures.length < 2
+  };
+  if (failures.length) report.note = failures.join("; ");
+  if (report.isLive) cache.set(key, { at: now(), report });
+  return report;
+}
+
 // src/market/series.ts
 var DAY_MS2 = 864e5;
 var HOUR_MS = 36e5;
@@ -2484,14 +2552,14 @@ function build(env, deps) {
     new PjmProvider(providerDeps, pjmKey)
   ];
   const seeded2 = new SeededProvider(seed);
-  const cache = new TtlCache(now);
-  const chain = new MarketChain({ live, seeded: seeded2, cache, now, timeoutMs: providerDeps.timeoutMs });
+  const cache2 = new TtlCache(now);
+  const chain = new MarketChain({ live, seeded: seeded2, cache: cache2, now, timeoutMs: providerDeps.timeoutMs });
   const secrets = [eiaKey, fredKey, pjmKey, ercot.subscriptionKey, ercot.username, ercot.password].filter((s) => typeof s === "string" && s.length >= 6).sort((a, b) => b.length - a.length);
   const status = (ok) => ok ? "configured" : "missing-key";
   return {
     chain,
     seeded: seeded2,
-    cache,
+    cache: cache2,
     seed,
     now,
     status: {
@@ -2517,7 +2585,7 @@ function getContext(env, deps = {}) {
 }
 
 // server/market/handler.ts
-var ROUTES = ["health", "retail", "wholesale", "commodity", "gridmix", "history", "snapshot", "ratecard"];
+var ROUTES = ["health", "retail", "wholesale", "commodity", "gridmix", "history", "snapshot", "ratecard", "hazards"];
 var DISCLAIMER = "Educational simulation. Not financial advice.";
 var NO_STORE = "no-store";
 var DEGRADED_S_MAXAGE = 60;
@@ -2525,13 +2593,13 @@ function cacheControl(ttlSeconds, degraded) {
   const ttl = degraded ? Math.min(ttlSeconds, DEGRADED_S_MAXAGE) : ttlSeconds;
   return `public, s-maxage=${ttl}, stale-while-revalidate=${ttl * 2}`;
 }
-function json(status, body, cache, redact = (t) => t, extra) {
+function json(status, body, cache2, redact = (t) => t, extra) {
   return new Response(redact(JSON.stringify(body)), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "access-control-allow-origin": "*",
-      "cache-control": cache,
+      "cache-control": cache2,
       ...extra
     }
   });
@@ -2654,6 +2722,13 @@ async function route(name, url, ctx) {
       return snapshot(ctx, ctx.seed(), regionParam(ctx.seed(), url));
     case "ratecard":
       return ratecard(ctx, regionParam(ctx.seed(), url));
+    case "hazards": {
+      const lat = Number(url.searchParams.get("lat"));
+      const lon = Number(url.searchParams.get("lon"));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < 15 || lat > 72 || lon < -180 || lon > -60) throw new BadRequest("lat and lon must be a US location");
+      const report = await getHazards(lat, lon, (input, init) => globalThis.fetch(input, init), ctx.now);
+      return json(200, report, cacheControl(900, !report.isLive), ctx.redact);
+    }
     default:
       return json(404, { error: `Unknown route. Available under /api/market/: ${ROUTES.join(", ")}` }, NO_STORE);
   }
