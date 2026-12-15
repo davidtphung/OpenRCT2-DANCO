@@ -37,7 +37,7 @@ import { Renderer, type OverlayId } from '../render/renderer';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import { buildingIcon } from '../render/sprites';
 import { SPEED_LABEL, type Game, type Speed, type Tool } from '../game/controller';
-import { TRACKS, currentTrack, currentTrackIndex, isMusicOn, isMuted, nextTrack, playTrackAt, setMusic, setMuted, sfx } from '../game/audio';
+import { TRACKS, currentTrack, currentTrackIndex, isMusicOn, isMuted, musicVolume, nextTrack, playTrackAt, setMusic, setMusicVolume, setMuted, sfx } from '../game/audio';
 import { money, mw, pct } from './fmt';
 import { Meter, Term, useTick } from './widgets';
 import { WINDOWS, type WinId, GameWindows } from './windows';
@@ -485,6 +485,23 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
             {showList && (
               <div class="panel playlist" role="listbox" aria-label="Soundtrack" data-testid="playlist">
                 <h3>Soundtrack</h3>
+                <label class="row music-vol">
+                  <span class="dim">Music volume</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={Math.round(musicVolume() * 100)}
+                    aria-label="Music volume"
+                    data-testid="music-volume"
+                    onInput={(e) => {
+                      setMusicVolume(Number((e.target as HTMLInputElement).value) / 100);
+                      force((n) => n + 1);
+                    }}
+                  />
+                  <span class="num">{Math.round(musicVolume() * 100)}%</span>
+                </label>
                 <ol>
                   {TRACKS.map((t, i) => {
                     const cur = isMusicOn() && i === currentTrackIndex();

@@ -147,7 +147,7 @@ function scheduleBar(ac: AudioContext, out: GainNode, when: number, bar: number)
 }
 
 /**
- * The soundtrack (public/music): nineteen original tracks, studio-mastered to -14 LUFS with mono bass:
+ * The soundtrack (public/music): twenty original tracks, studio-mastered to -14 LUFS with mono bass:
  * high-energy analog-synth electronica, grand ambient, urban grooves, world fusion, city jazz and beat rock.
  * The synth loop below is the fallback.
  */
@@ -165,6 +165,7 @@ export const TRACKS = [
   { file: 'skyline-at-golden-hour.mp3', title: 'Skyline at Golden Hour' },
   { file: 'night-shift-at-the-grid.mp3', title: 'Night Shift at the Grid' },
   { file: 'drift-above-the-grid.mp3', title: 'Drift Above the Grid' },
+  { file: 'monsoon-grid.mp3', title: 'Monsoon Grid' },
   { file: 'power-up-the-grid.mp3', title: 'Power Up the Grid' },
   { file: 'gridline-nights.mp3', title: 'Gridline Nights' },
   { file: 'gigawatt-sunrise.mp3', title: 'Gigawatt Sunrise' },
@@ -182,6 +183,33 @@ export function currentTrack(): string {
   return musicOn ? nowPlaying : '';
 }
 
+// Music level (0..1), separate from sound effects and remembered between visits. The default is
+// an eighth louder than the original fixed level (0.45 x 0.5 = 0.225 -> 0.253).
+const MUSIC_MAX = 0.5;
+let musicVol = (() => {
+  try {
+    const v = Number(localStorage.getItem('plt.musicVol'));
+    return Number.isFinite(v) && localStorage.getItem('plt.musicVol') !== null ? Math.max(0, Math.min(1, v)) : 0.506;
+  } catch {
+    return 0.506;
+  }
+})();
+
+export function musicVolume(): number {
+  return musicVol;
+}
+
+export function setMusicVolume(v: number): void {
+  musicVol = Math.max(0, Math.min(1, v));
+  try {
+    localStorage.setItem('plt.musicVol', String(musicVol));
+  } catch {
+    // not remembered
+  }
+  if (player) player.volume = MUSIC_MAX * musicVol;
+  if (musicGain && ctx) musicGain.gain.setTargetAtTime(1.8 * musicVol, ctx.currentTime, 0.05);
+}
+
 function playTrack(i: number): void {
   if (!player) return;
   trackIdx = (i + TRACKS.length) % TRACKS.length;
@@ -189,7 +217,7 @@ function playTrack(i: number): void {
   player.src = `./music/${t.file}`;
   nowPlaying = t.title;
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('plt-track'));
-  player.volume = 0.45 * volume;
+  player.volume = MUSIC_MAX * musicVol;
   void player.play().catch((err: unknown) => {
     // Browsers refuse sound until the player has clicked or pressed a key:
     // start the moment they do. Any other failure (file missing): synth fallback.
@@ -284,7 +312,7 @@ function startSynth(): void {
   const filter = ac.createBiquadFilter();
   filter.type = 'lowpass';
   filter.frequency.value = 1800;
-  out.gain.value = 0.9 * volume;
+  out.gain.value = 1.8 * musicVol;
   out.connect(filter).connect(ac.destination);
   musicGain = out;
   let next = ac.currentTime + 0.1;

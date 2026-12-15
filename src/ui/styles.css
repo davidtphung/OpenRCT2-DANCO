@@ -302,3 +302,7 @@ button.chip:hover { border-color: var(--accent); }
   .landing .ost { grid-template-columns: 1fr; }
   .landing .ost ol { columns: 1; }
 }
+
+.music-vol { gap: 8px; margin: 2px 0 6px; flex-wrap: nowrap; }
+.music-vol input { flex: 1 1 auto; min-width: 0; }
+.music-vol .num { width: 3.2em; text-align: right; }
