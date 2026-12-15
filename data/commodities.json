@@ -1,0 +1,288 @@
+{
+  "_meta": {
+    "status": "ILLUSTRATIVE",
+    "note": "basePrice values are rounded seed prices used when no live or cached market data is available (badge: OFFLINE (simulated)). They are NOT quotes. `live` describes where a real series can be fetched by the /api/market backend when a key is configured; series ids must be re-verified against the provider before relying on them. Series marked proxy track a related benchmark, not the exact commodity.",
+    "todo": "Verify every live series id against EIA API v2 and FRED, and add licensed sources for lithium, cobalt, steel, polysilicon, rare earths, helium, water and carbon.",
+    "seedDate": "2026-12-15",
+    "volatility": "approximate daily log-return standard deviation used by the seeded simulator",
+    "disclaimer": "Educational simulation. Not financial advice."
+  },
+  "commodities": [
+    {
+      "symbol": "gas",
+      "name": "Natural gas (Henry Hub)",
+      "unit": "$/MMBtu",
+      "tradeUnit": "MMBtu",
+      "lot": 10000,
+      "basePrice": 3.2,
+      "volatility": 0.035,
+      "reversion": 0.012,
+      "live": {
+        "provider": "eia",
+        "route": "natural-gas/pri/fut",
+        "series": "RNGWHHD",
+        "frequency": "daily"
+      },
+      "feeds": "Gas plant fuel cost and, through the marginal plant, wholesale power prices."
+    },
+    {
+      "symbol": "oil",
+      "name": "Crude oil (WTI)",
+      "unit": "$/bbl",
+      "tradeUnit": "bbl",
+      "lot": 1000,
+      "basePrice": 74,
+      "volatility": 0.022,
+      "reversion": 0.008,
+      "live": {
+        "provider": "eia",
+        "route": "petroleum/pri/spt",
+        "series": "RWTC",
+        "frequency": "daily"
+      },
+      "feeds": "Diesel for trucks and mining equipment, so it moves freight and mining costs."
+    },
+    {
+      "symbol": "coal",
+      "name": "Thermal coal",
+      "unit": "$/short ton",
+      "tradeUnit": "short ton",
+      "lot": 1000,
+      "basePrice": 68,
+      "volatility": 0.015,
+      "reversion": 0.006,
+      "live": {
+        "provider": "fred",
+        "series": "PCOALAUUSDM",
+        "frequency": "monthly",
+        "proxy": "Australian thermal coal, $/metric ton (global benchmark, not a US delivered price)"
+      },
+      "feeds": "Coal plant fuel cost."
+    },
+    {
+      "symbol": "uranium",
+      "name": "Uranium (U3O8)",
+      "unit": "$/lb",
+      "tradeUnit": "lb",
+      "lot": 1000,
+      "basePrice": 78,
+      "volatility": 0.014,
+      "reversion": 0.004,
+      "live": {
+        "provider": "fred",
+        "series": "PURANUSDM",
+        "frequency": "monthly"
+      },
+      "feeds": "Nuclear fuel cost. Enrichment and fabrication are folded into this one price (simplified)."
+    },
+    {
+      "symbol": "copper",
+      "name": "Copper",
+      "unit": "$/t",
+      "tradeUnit": "t",
+      "lot": 25,
+      "basePrice": 9400,
+      "volatility": 0.014,
+      "reversion": 0.006,
+      "live": {
+        "provider": "fred",
+        "series": "PCOPPUSDM",
+        "frequency": "monthly"
+      },
+      "feeds": "Wiring, transformers and windings: every plant, substation and data hall."
+    },
+    {
+      "symbol": "lithium",
+      "name": "Lithium carbonate",
+      "unit": "$/t",
+      "tradeUnit": "t",
+      "lot": 5,
+      "basePrice": 12500,
+      "volatility": 0.025,
+      "reversion": 0.005,
+      "live": null,
+      "feeds": "Battery storage cost."
+    },
+    {
+      "symbol": "nickel",
+      "name": "Nickel",
+      "unit": "$/t",
+      "tradeUnit": "t",
+      "lot": 6,
+      "basePrice": 16500,
+      "volatility": 0.02,
+      "reversion": 0.006,
+      "live": {
+        "provider": "fred",
+        "series": "PNICKUSDM",
+        "frequency": "monthly"
+      },
+      "feeds": "Battery cathodes and stainless steel."
+    },
+    {
+      "symbol": "cobalt",
+      "name": "Cobalt",
+      "unit": "$/t",
+      "tradeUnit": "t",
+      "lot": 1,
+      "basePrice": 27000,
+      "volatility": 0.022,
+      "reversion": 0.006,
+      "live": null,
+      "feeds": "Battery cathodes."
+    },
+    {
+      "symbol": "aluminum",
+      "name": "Aluminum",
+      "unit": "$/t",
+      "tradeUnit": "t",
+      "lot": 25,
+      "basePrice": 2500,
+      "volatility": 0.013,
+      "reversion": 0.006,
+      "live": {
+        "provider": "fred",
+        "series": "PALUMUSDM",
+        "frequency": "monthly"
+      },
+      "feeds": "Solar frames, transmission conductors, racks."
+    },
+    {
+      "symbol": "steel",
+      "name": "Steel (hot-rolled coil)",
+      "unit": "$/short ton",
+      "tradeUnit": "short ton",
+      "lot": 100,
+      "basePrice": 780,
+      "volatility": 0.016,
+      "reversion": 0.007,
+      "live": null,
+      "feeds": "Structures: turbines, towers, buildings, reactor vessels."
+    },
+    {
+      "symbol": "silicon",
+      "name": "Polysilicon",
+      "unit": "$/kg",
+      "tradeUnit": "kg",
+      "lot": 10000,
+      "basePrice": 6.5,
+      "volatility": 0.02,
+      "reversion": 0.006,
+      "live": null,
+      "feeds": "Solar panels and chips, so it moves solar and rack costs."
+    },
+    {
+      "symbol": "rareEarths",
+      "name": "Rare earths (NdPr oxide)",
+      "unit": "$/kg",
+      "tradeUnit": "kg",
+      "lot": 1000,
+      "basePrice": 62,
+      "volatility": 0.02,
+      "reversion": 0.005,
+      "live": null,
+      "feeds": "Permanent magnets in wind turbines and motors; chip supply chain."
+    },
+    {
+      "symbol": "helium",
+      "name": "Helium",
+      "unit": "$/Mcf",
+      "tradeUnit": "Mcf",
+      "lot": 100,
+      "basePrice": 420,
+      "volatility": 0.018,
+      "reversion": 0.004,
+      "live": null,
+      "feeds": "Cryogenics for quantum labs."
+    },
+    {
+      "symbol": "water",
+      "name": "Water rights index",
+      "unit": "$/acre-ft",
+      "tradeUnit": "acre-ft",
+      "lot": 100,
+      "basePrice": 480,
+      "volatility": 0.02,
+      "reversion": 0.01,
+      "live": null,
+      "feeds": "Cost of water for cooling, hydro and industry; rises in drought."
+    },
+    {
+      "symbol": "carbon",
+      "name": "Carbon credits",
+      "unit": "$/tCO2",
+      "tradeUnit": "tCO2",
+      "lot": 1000,
+      "basePrice": 28,
+      "volatility": 0.02,
+      "reversion": 0.008,
+      "live": null,
+      "feeds": "Cost of emitting. In the game it also rises with the shared Global Footprint."
+    }
+  ],
+  "derived": [
+    {
+      "symbol": "components",
+      "name": "Electronic components",
+      "unit": "$/pallet",
+      "tradeUnit": "pallet",
+      "basePrice": 42000,
+      "inputs": {
+        "silicon": 0.4,
+        "rareEarths": 0.25,
+        "copper": 0.15
+      },
+      "note": "Simulated in-game good. Price moves with its input commodities."
+    },
+    {
+      "symbol": "batteries",
+      "name": "Battery modules",
+      "unit": "$/MWh",
+      "tradeUnit": "MWh",
+      "basePrice": 150000,
+      "inputs": {
+        "lithium": 0.35,
+        "nickel": 0.15,
+        "cobalt": 0.1,
+        "copper": 0.1
+      },
+      "note": "Simulated in-game good."
+    },
+    {
+      "symbol": "racks",
+      "name": "Server racks",
+      "unit": "$/rack",
+      "tradeUnit": "rack",
+      "basePrice": 90000,
+      "inputs": {
+        "silicon": 0.45,
+        "steel": 0.1,
+        "aluminum": 0.05,
+        "rareEarths": 0.1
+      },
+      "note": "Simulated in-game good."
+    },
+    {
+      "symbol": "cryo",
+      "name": "Cryogenic units",
+      "unit": "$/unit",
+      "tradeUnit": "unit",
+      "basePrice": 1800000,
+      "inputs": {
+        "steel": 0.1,
+        "copper": 0.2,
+        "helium": 0.25
+      },
+      "note": "Simulated in-game good."
+    },
+    {
+      "symbol": "compute",
+      "name": "Compute credits",
+      "unit": "$/MW-day",
+      "tradeUnit": "MW-day",
+      "basePrice": 1900,
+      "inputs": {},
+      "note": "Simulated in-game good: spare data-hall capacity sold by the day. Halls with no tenant produce these."
+    }
+  ]
+}

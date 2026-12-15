@@ -1,0 +1,83 @@
+{
+  "_meta": {
+    "note": "Scenarios are game designs. `fixed` scenarios always use the frozen seed data so every player faces the same market (leaderboards and classrooms). `teacher` scenarios are short labs with discussion questions."
+  },
+  "scenarios": [
+    {
+      "id": "first-light", "name": "First Light", "kind": "tutorial", "regionId": "ohio", "years": 6,
+      "summary": "A guided start: buy your first powered parcel, connect it, power a data hall and reach 3 victory points.",
+      "rivals": ["sunderly"], "rivalHandicap": 0.5, "vpTarget": 3, "startCash": 200000000, "tutorial": true, "seed": 1017,
+      "objectives": [ { "type": "vp", "target": 3 } ]
+    },
+    {
+      "id": "open-charter", "name": "Open Charter", "kind": "standard", "regionId": null, "years": 15,
+      "summary": "The full game in the region of your choice. First firm to 10 victory points wins. If the Global Footprint stays critical too long, the game ends in catastrophe and the biggest clean-energy investor wins.",
+      "rivals": 3, "vpTarget": 10,
+      "objectives": [ { "type": "vp", "target": 10 } ]
+    },
+    {
+      "id": "duck-curve", "name": "Chasing the Duck", "kind": "challenge", "regionId": "california", "years": 10,
+      "summary": "California: free power at noon, scarcity at sunset and the highest retail rates on the map. Run 60 MW of compute at 99.9% reliability without buying a single fossil plant.",
+      "rivals": ["sunderly", "magpie"], "vpTarget": 99, "banned": ["coal", "gascc", "gaspeaker"],
+      "objectives": [ { "type": "computeMW", "target": 60 }, { "type": "reliability", "target": 0.999 }, { "type": "netWorth", "target": 400000000 } ]
+    },
+    {
+      "id": "hot-rock", "name": "Hot Rock", "kind": "challenge", "regionId": "nevada", "years": 9,
+      "summary": "Nevada's basins hide some of the best geothermal heat in the country. Bring 120 MW of geothermal online, dry wells and all.",
+      "rivals": ["ironvale", "magpie"], "vpTarget": 99,
+      "objectives": [ { "type": "fuelMW", "fuel": "geothermal", "target": 120 }, { "type": "netWorth", "target": 300000000 } ]
+    },
+    {
+      "id": "atomic-patience", "name": "Atomic Patience", "kind": "challenge", "regionId": "georgia", "years": 14,
+      "summary": "License, build and run a nuclear unit, and keep public opinion above 50 the whole way. Start early: the paperwork alone takes years.",
+      "rivals": ["atomwright", "ironvale"], "vpTarget": 99, "startCash": 400000000,
+      "objectives": [ { "type": "fuelMW", "fuel": "nuclear", "target": 300 }, { "type": "opinion", "target": 50 } ]
+    },
+    {
+      "id": "on-the-brink", "name": "On the Brink", "kind": "challenge", "regionId": "pennsylvania", "years": 9,
+      "summary": "The Global Footprint is already at 72 and climbing. Nobody wins a catastrophe except the cleanest investor. Trade, bargain and build to bring it under 50.",
+      "rivals": ["ironvale", "magpie", "sunderly"], "vpTarget": 99, "startFootprint": 72,
+      "objectives": [ { "type": "footprintBelow", "target": 50 }, { "type": "netWorth", "target": 300000000 } ]
+    },
+    {
+      "id": "lab-merit-order", "name": "Lab: The Merit Order", "kind": "teacher", "regionId": "texas", "years": 2, "fixed": true, "seed": 2401,
+      "summary": "A 20-minute classroom lab. Watch the dispatch chart, add a wind farm and a gas peaker, and explain what happens to the hourly price.",
+      "rivals": [], "vpTarget": 99, "startCash": 400000000,
+      "objectives": [ { "type": "fuelMW", "fuel": "wind", "target": 25 }, { "type": "fuelMW", "fuel": "gas", "target": 60 } ],
+      "questions": [
+        "Which plants run first in the dispatch chart, and why?",
+        "What happened to the midday and evening price after you added the wind farm?",
+        "How many hours did your gas peaker run in a month, and how did it still earn money?",
+        "Texas has almost no connection to other grids. How does that show up when supply is tight?"
+      ]
+    },
+    {
+      "id": "lab-storage", "name": "Lab: Sunset Problem", "kind": "teacher", "regionId": "california", "years": 2, "fixed": true, "seed": 2402,
+      "summary": "A 20-minute classroom lab. Build solar, watch the evening ramp, then add storage and compare your reliability and your bill.",
+      "rivals": [], "vpTarget": 99, "startCash": 400000000,
+      "objectives": [ { "type": "fuelMW", "fuel": "solar", "target": 60 }, { "type": "storageMW", "target": 50 } ],
+      "questions": [
+        "At what hour is power cheapest in this region, and when is it most expensive?",
+        "Why does a battery not count as a power plant?",
+        "How many hours can your battery cover the evening peak? What would cover a windless week?"
+      ]
+    },
+    {
+      "id": "lab-baseload", "name": "Lab: Always On", "kind": "teacher", "regionId": "illinois", "years": 3, "fixed": true, "seed": 2403,
+      "summary": "A 25-minute classroom lab. Compare a solar farm, a gas plant and the region's nuclear fleet by capacity factor, cost per MWh and emissions.",
+      "rivals": [], "vpTarget": 99, "startCash": 600000000,
+      "objectives": [ { "type": "fuelMW", "fuel": "solar", "target": 30 }, { "type": "fuelMW", "fuel": "gas", "target": 250 } ],
+      "questions": [
+        "What is a capacity factor? Which source here has the highest, and which the lowest?",
+        "Open the end-of-game report. Which of your plants had the lowest cost per MWh? Does that include everything?",
+        "Nuclear takes many years to license and build in the game. What are the real reasons for that?"
+      ]
+    },
+    {
+      "id": "sandbox", "name": "Sandbox", "kind": "sandbox", "regionId": null, "years": 40,
+      "summary": "No victory target and deep pockets. Build anything, break the grid, learn what happens.",
+      "rivals": 2, "vpTarget": 999, "startCash": 5000000000, "allTech": true,
+      "objectives": []
+    }
+  ]
+}

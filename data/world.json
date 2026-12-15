@@ -1,0 +1,200 @@
+{
+  "_meta": {
+    "status": "ILLUSTRATIVE",
+    "note": "Parcel types, market-roll yields and balance constants are game design values, not real-world data. Yield quantities are sized so one roll is worth roughly $15k-$25k at seed prices."
+  },
+  "parcelTypes": {
+    "plains": {
+      "name": "Open plains",
+      "yield": null,
+      "qty": 0,
+      "wind": 0.12,
+      "solar": 0,
+      "heat": 0,
+      "water": 1,
+      "price": 0.85,
+      "blurb": "Flat, cheap and windy. No market-roll yield, but easy to permit and build on."
+    },
+    "forest": {
+      "name": "Forest",
+      "yield": "carbon",
+      "qty": 650,
+      "wind": -0.05,
+      "solar": -0.05,
+      "heat": 0,
+      "water": 1.2,
+      "price": 0.9,
+      "blurb": "Standing forest earns carbon credits on a matching roll."
+    },
+    "river": {
+      "name": "River valley",
+      "yield": "water",
+      "qty": 40,
+      "wind": 0,
+      "solar": 0,
+      "heat": 0,
+      "water": 3,
+      "price": 1.25,
+      "river": true,
+      "blurb": "Water rights and a hydro site. Yields water on a matching roll."
+    },
+    "ridge": {
+      "name": "Copper ridge",
+      "yield": "copper",
+      "qty": 2,
+      "wind": 0.1,
+      "solar": 0,
+      "heat": 0.05,
+      "water": 0.7,
+      "price": 1.05,
+      "blurb": "Ore-bearing hills. Yields copper on a matching roll; a mine multiplies it."
+    },
+    "mesa": {
+      "name": "Uranium mesa",
+      "yield": "uranium",
+      "qty": 250,
+      "wind": 0.05,
+      "solar": 0.05,
+      "heat": 0.05,
+      "water": 0.5,
+      "price": 1.0,
+      "blurb": "Sandstone country with uranium deposits."
+    },
+    "flats": {
+      "name": "Silica flats",
+      "yield": "silicon",
+      "qty": 3000,
+      "wind": 0,
+      "solar": 0.08,
+      "heat": 0,
+      "water": 0.5,
+      "price": 0.95,
+      "blurb": "Sun-baked flats rich in high-purity silica. Superb for solar."
+    },
+    "playa": {
+      "name": "Lithium playa",
+      "yield": "lithium",
+      "qty": 1.6,
+      "wind": 0,
+      "solar": 0.06,
+      "heat": 0.1,
+      "water": 0.4,
+      "price": 1.1,
+      "blurb": "Dry lakebed with lithium-bearing clay and brine."
+    },
+    "basin": {
+      "name": "Gas basin",
+      "yield": "gas",
+      "qty": 6000,
+      "wind": 0.04,
+      "solar": 0,
+      "heat": 0.05,
+      "water": 0.8,
+      "price": 1.1,
+      "blurb": "Shale gas underfoot. Yields natural gas on a matching roll."
+    },
+    "seam": {
+      "name": "Coal seam",
+      "yield": "coal",
+      "qty": 300,
+      "wind": 0,
+      "solar": -0.03,
+      "heat": 0,
+      "water": 0.9,
+      "price": 0.9,
+      "blurb": "Old coal country. Yields coal on a matching roll."
+    },
+    "hotspring": {
+      "name": "Geothermal field",
+      "yield": null,
+      "qty": 0,
+      "wind": 0,
+      "solar": 0,
+      "heat": 0.4,
+      "water": 0.8,
+      "price": 1.2,
+      "blurb": "Hot rock close to the surface. The best place for geothermal power."
+    }
+  },
+  "yieldQtyByCommodity": {
+    "helium": 45,
+    "rareEarths": 320
+  },
+  "tokens": [
+    6,
+    8,
+    5,
+    9,
+    4,
+    10,
+    3,
+    11,
+    6,
+    8,
+    5,
+    9,
+    4,
+    10,
+    2,
+    12,
+    5,
+    9,
+    4,
+    10,
+    3,
+    11,
+    6,
+    8
+  ],
+  "balance": {
+    "startCash": 160000000,
+    "loanLimitBase": 150000000,
+    "loanLimitPerNetWorth": 0.6,
+    "interestRate": 0.07,
+    "wageDay": 260,
+    "leaseUsdKwMonth": {
+      "air": 195,
+      "liquid": 210,
+      "gpu": 235
+    },
+    "computeSpotShare": 0.35,
+    "roadCost": 40000,
+    "demolishRefund": 0.25,
+    "interconnectUsdPerMW": 45000,
+    "footprint": {
+      "halfLifeDays": 540,
+      "elevated": 60,
+      "critical": 80,
+      "catastropheDays": 240
+    },
+    "carbonFloor": 0.25,
+    "priceCapUsdMWh": 2000,
+    "vp": {
+      "target": 10,
+      "netWorth": [
+        350000000,
+        900000000,
+        2200000000
+      ],
+      "output": [
+        400,
+        2500,
+        9000
+      ],
+      "research": [
+        4,
+        9,
+        15
+      ],
+      "cleanMW": [
+        60,
+        300
+      ],
+      "cleanLeaderMin": 80000000,
+      "reliabilityLoadMW": [
+        15,
+        90
+      ]
+    }
+  }
+}
