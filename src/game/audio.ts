@@ -146,20 +146,71 @@ function scheduleBar(ac: AudioContext, out: GainNode, when: number, bar: number)
   }
 }
 
+/** The soundtrack: original city-jazz tracks (public/music). The synth loop below is the fallback. */
+export const TRACKS = [
+  { file: 'powered-land-theme.mp3', title: 'Powered Land (Theme)' },
+  { file: 'skyline-at-golden-hour.mp3', title: 'Skyline at Golden Hour' },
+  { file: 'grid-and-groove.mp3', title: 'Grid and Groove' },
+  { file: 'after-hours-at-the-substation.mp3', title: 'After Hours at the Substation' },
+];
+let player: HTMLAudioElement | null = null;
+let trackIdx = 0;
+let nowPlaying = '';
+
+export function currentTrack(): string {
+  return musicOn ? nowPlaying : '';
+}
+
+function playTrack(i: number): void {
+  if (!player) return;
+  trackIdx = (i + TRACKS.length) % TRACKS.length;
+  const t = TRACKS[trackIdx]!;
+  player.src = `./music/${t.file}`;
+  nowPlaying = t.title;
+  player.volume = 0.45 * volume;
+  void player.play().catch(() => {
+    // Autoplay refused or file missing: fall back to the synthesised loop.
+    startSynth();
+  });
+}
+
+/** Skip to the next soundtrack track. */
+export function nextTrack(): void {
+  if (musicOn && player) playTrack(trackIdx + 1);
+}
+
 export function setMusic(on: boolean): void {
   if (on === musicOn) return;
   musicOn = on;
+  if (on) {
+    try {
+      player ??= new Audio();
+      player.preload = 'auto';
+      player.onended = () => playTrack(trackIdx + 1);
+      playTrack(trackIdx);
+      return;
+    } catch {
+      // no HTMLAudioElement: use the synth
+    }
+    startSynth();
+    return;
+  }
+  player?.pause();
   if (!on) {
     window.clearInterval(musicTimer);
     if (musicGain && ctx) musicGain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
     musicGain = null;
     return;
   }
+}
+
+function startSynth(): void {
+  if (musicGain) return;
+  nowPlaying = 'Synth loop';
   try {
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
   } catch {
-    musicOn = false;
     return;
   }
   const ac = ctx;

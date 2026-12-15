@@ -461,8 +461,93 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
 
 const cache = new Map<string, Sprite>();
 
+// ---------------------------------------------------------------- pre-rendered (Blender) sprites
+// art/blender/render_buildings.py renders each building at 2x with a "_mask" image marking its
+// company trim. Once loaded, they replace the procedural drawings for operating buildings; the
+// trim is tinted per owner by multiplying the mask with the company colour.
+
+interface Rendered {
+  img: HTMLImageElement;
+  mask: HTMLImageElement;
+}
+
+const rendered = new Map<string, Rendered>();
+let renderedVersion = 0;
+
+/** Bumped every time a rendered sprite finishes loading (so caches keyed on it refresh). */
+export function spriteVersion(): number {
+  return renderedVersion;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(src));
+    img.src = src;
+  });
+}
+
+/** Start loading the rendered sprites listed in <base>/manifest.json. Missing files are skipped. */
+export async function preloadRenderedSprites(base = './sprites/'): Promise<number> {
+  try {
+    const res = await fetch(`${base}manifest.json`);
+    if (!res.ok) return 0;
+    const manifest = (await res.json()) as { sprites?: string[] };
+    await Promise.all(
+      (manifest.sprites ?? []).map(async (type) => {
+        try {
+          const [img, mask] = await Promise.all([loadImage(`${base}${type}.png`), loadImage(`${base}${type}_mask.png`)]);
+          rendered.set(type, { img, mask });
+          renderedVersion++;
+        } catch {
+          // keep the procedural drawing for this one
+        }
+      }),
+    );
+  } catch {
+    return 0;
+  }
+  return rendered.size;
+}
+
+function renderedSprite(type: string, w: number, h: number, firm: string): Sprite | null {
+  const r = rendered.get(type);
+  if (!r) return null;
+  const key = `${type}|${firm}|blender`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const sw = (w + h) * HW;
+  const sh = (w + h) * HH + SPRITE_HEADROOM;
+  const canvas = document.createElement('canvas');
+  canvas.width = r.img.naturalWidth;
+  canvas.height = r.img.naturalHeight;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(r.img, 0, 0);
+  // Tint the trim: colour the mask, then multiply it over the lit building.
+  const tint = document.createElement('canvas');
+  tint.width = canvas.width;
+  tint.height = canvas.height;
+  const tc = tint.getContext('2d')!;
+  tc.drawImage(r.mask, 0, 0, canvas.width, canvas.height);
+  tc.globalCompositeOperation = 'source-in';
+  tc.fillStyle = firm;
+  tc.fillRect(0, 0, tint.width, tint.height);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(tint, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  const sprite: Sprite = { canvas, ox: -h * HW, oy: -SPRITE_HEADROOM, w: sw, h: sh };
+  cache.set(key, sprite);
+  return sprite;
+}
+
 /** Sprite for a building type in a firm's colours. `variant` 'site' draws a construction site. */
 export function buildingSprite(type: string, w: number, h: number, firm: string, variant: 'on' | 'site' | 'permit' = 'on'): Sprite {
+  if (variant === 'on') {
+    const r = renderedSprite(type, w, h, firm);
+    if (r) return r;
+  }
   const key = `${type}|${firm}|${variant}`;
   const hit = cache.get(key);
   if (hit) return hit;
@@ -574,7 +659,7 @@ export function scenerySprite(kind: string, biome: string): Sprite {
 /** Small icon of a building for toolbar buttons (returns a data URL). */
 const iconCache = new Map<string, string>();
 export function buildingIcon(type: string, w: number, h: number, firm: string, size = 56): string {
-  const key = `${type}|${firm}|${size}`;
+  const key = `${type}|${firm}|${size}|${rendered.has(type) ? 'r' : 'p'}`;
   const hit = iconCache.get(key);
   if (hit) return hit;
   const sp = buildingSprite(type, w, h, firm);

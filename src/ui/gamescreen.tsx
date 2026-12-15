@@ -37,7 +37,7 @@ import { Renderer, type OverlayId } from '../render/renderer';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import { buildingIcon } from '../render/sprites';
 import { SPEED_LABEL, type Game, type Speed, type Tool } from '../game/controller';
-import { isMusicOn, isMuted, setMusic, setMuted, sfx } from '../game/audio';
+import { currentTrack, isMusicOn, isMuted, nextTrack, setMusic, setMuted, sfx } from '../game/audio';
 import { money, mw, pct } from './fmt';
 import { Meter, Term, useTick } from './widgets';
 import { WINDOWS, type WinId, GameWindows } from './windows';
@@ -435,9 +435,15 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
             }}
             aria-label={isMusicOn() ? 'Turn music off' : 'Turn music on'}
             data-testid="music"
+            title={isMusicOn() ? `Now playing: ${currentTrack()}` : 'Music'}
           >
             ♪
           </button>
+          {isMusicOn() && (
+            <button class="btn small" aria-label="Next track" title={`Now playing: ${currentTrack()}. Next track`} onClick={() => { nextTrack(); force((n) => n + 1); }}>
+              ⏭
+            </button>
+          )}
         </div>
       </div>
 
