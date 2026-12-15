@@ -217,6 +217,7 @@ export function doDemolish(state: GameState, firmId: number, x: number, y: numbe
       const p = state.parcels[m.parcel[i] as number];
       if (!p || p.owner !== firmId) return fail('That road is not yours.');
       m.tile[i] = Tile.Land;
+      touch(state);
       if (firm.isPlayer) pushUndo(state, { kind: 'road', x, y, refund: -BAL.roadCost, tiles: [i] });
       return { ok: true, msg: 'Road removed.' };
     }
@@ -276,6 +277,7 @@ export function doRoad(state: GameState, firmId: number, tiles: number[]): CmdRe
     placedSet.add(i);
   }
   if (placed.length === 0) return fail(lastMsg || 'No road could be built there.');
+  touch(state);
   if (firm.isPlayer) pushUndo(state, { kind: 'road', x: 0, y: 0, refund: placed.length * BAL.roadCost, tiles: placed });
   return { ok: true, msg: `Built ${placed.length} road tile${placed.length > 1 ? 's' : ''}.`, cost: placed.length * BAL.roadCost };
 }
@@ -326,6 +328,7 @@ export function doUndo(state: GameState, firmId: number): CmdResult {
     const tiles = e.tiles ?? [];
     if (e.refund >= 0) {
       for (const i of tiles) if (state.map.tile[i] === Tile.PrivateRoad) state.map.tile[i] = Tile.Land;
+      touch(state);
       firm.cash += e.refund;
       firm.ledger.capex -= e.refund;
       state.redo.push({ t: 'road', firm: firmId, tiles });

@@ -1,0 +1,854 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The in-game screen: the map canvas with mouse, touch and keyboard input, the
+// top bar, build palette, inspector, advisor, toasts and tutorial. All changes
+// to the game go through `game.exec(command)`.
+
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import {
+  BAL,
+  BState,
+  BUILDINGS,
+  COMMODITY,
+  PARCEL_TYPES,
+  bdef,
+  buildCost,
+  buildingAt,
+  canBuild,
+  clockLabel,
+  dateLabel,
+  derived,
+  drillOdds,
+  hasTech,
+  interconnectQuote,
+  ledgerExpenses,
+  ledgerRevenue,
+  minBid,
+  parcelName,
+  permitDaysFor,
+  scenario as scenarioOf,
+  TECH,
+  type Building,
+  type BuildingDef,
+  type GameState,
+  type Parcel,
+} from '../sim';
+import { Renderer, type OverlayId } from '../render/renderer';
+import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
+import { buildingIcon } from '../render/sprites';
+import { SPEED_LABEL, type Game, type Speed, type Tool } from '../game/controller';
+import { isMuted, setMuted, sfx } from '../game/audio';
+import { money, mw, pct } from './fmt';
+import { Meter, Term, useTick } from './widgets';
+import { WINDOWS, type WinId, GameWindows } from './windows';
+
+const CATS: { id: string; label: string; cats: string[]; icon: string }[] = [
+  { id: 'infra', label: 'Grid', cats: ['infra'], icon: 'M4 20h16M7 20V8l5-4 5 4v12M10 12h4M10 16h4' },
+  { id: 'power', label: 'Power', cats: ['power'], icon: 'M13 2 5 14h6l-1 8 8-12h-6z' },
+  { id: 'storage', label: 'Storage', cats: ['storage'], icon: 'M6 7h12v13H6zM9 4h6v3H9zM9 11h6M9 15h6' },
+  { id: 'datacenter', label: 'Compute', cats: ['datacenter'], icon: 'M4 5h16v5H4zM4 14h16v5H4zM7 7.5h2M7 16.5h2' },
+  { id: 'industry', label: 'Industry', cats: ['mining', 'factory', 'quantum'], icon: 'M3 20V10l6 4V10l6 4V5h4v15z' },
+  { id: 'community', label: 'Town', cats: ['community'], icon: 'M12 3a5 5 0 0 1 3 9v3H9v-3a5 5 0 0 1 3-9zM9 18h6M10 21h4' },
+];
+
+function Icon(props: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d={props.d} />
+    </svg>
+  );
+}
+
+type Selection = { kind: 'building'; uid: number } | { kind: 'parcel'; id: number } | null;
+
+export function GameScreen(props: { game: Game; onMenu: () => void; onReport: () => void; onSave: (kind: 'auto' | 'manual') => Promise<void>; userLabel: string; openWindow?: WinId }) {
+  const { game } = props;
+  useTick(game);
+  const s = game.state;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const rRef = useRef<Renderer | null>(null);
+  const [cat, setCat] = useState<string | null>(null);
+  const [sel, setSel] = useState<Selection>(null);
+  const [open, setOpen] = useState<WinId[]>(props.openWindow ? [props.openWindow] : []);
+  const [learn, setLearn] = useState<string | null>(null);
+  const [overlay, setOverlay] = useState<OverlayId>('none');
+  const [hint, setHint] = useState('');
+  const [, force] = useState(0);
+  const toggleWin = (id: WinId) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
+  const openLearn = (id: string) => {
+    setLearn(id);
+    setOpen((o) => (o.includes('learn') ? o : [...o, 'learn']));
+  };
+  const firm = s.firms[0]!;
+  const scen = scenarioOf(s.cfg.scenarioId);
+
+  // ---- renderer lifecycle
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    const r = new Renderer(canvas, () => game.state);
+    rRef.current = r;
+    game.renderer = r;
+    const mine = game.state.parcels.find((p) => p.owner === 0);
+    if (mine) r.centerOn(mine.x0 + 3, mine.y0 + 3);
+    else r.centerOn(32, 32);
+    r.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ro = new ResizeObserver(() => r.resize());
+    ro.observe(canvas);
+    game.start();
+    // Test and debugging hook: lets automated checks drive the game without pixel hunting.
+    (window as unknown as { __plt?: unknown }).__plt = { game, renderer: r };
+    return () => {
+      ro.disconnect();
+      game.stop();
+      game.renderer = null;
+    };
+  }, [game]);
+  useEffect(() => {
+    if (rRef.current) rRef.current.overlay = overlay;
+  }, [overlay]);
+  useEffect(() => {
+    if (rRef.current) rRef.current.selectedParcel = sel?.kind === 'parcel' ? sel.id : -1;
+  }, [sel]);
+
+  // ---- tool actions
+  const tileAction = (x: number, y: number) => {
+    const tool = game.tool;
+    if (tool.kind === 'build') {
+      const def = bdef(tool.type);
+      const ax = x - Math.floor((def.w - 1) / 2);
+      const ay = y - Math.floor((def.h - 1) / 2);
+      const res = game.exec({ t: 'build', firm: 0, type: tool.type, x: ax, y: ay });
+      if (res.ok && res.uid) setSel({ kind: 'building', uid: res.uid });
+    } else if (tool.kind === 'road') {
+      game.exec({ t: 'road', firm: 0, tiles: [y * s.map.w + x] });
+    } else if (tool.kind === 'bulldoze') {
+      game.exec({ t: 'demolish', firm: 0, x, y });
+    } else {
+      const b = buildingAt(s, x, y);
+      if (b) setSel({ kind: 'building', uid: b.uid });
+      else {
+        const p = rRef.current?.parcelAt(x, y);
+        setSel(p && p.owner !== -2 ? { kind: 'parcel', id: p.id } : null);
+      }
+      sfx('click');
+    }
+  };
+  const updateGhost = (x: number, y: number) => {
+    const r = rRef.current;
+    if (!r) return;
+    r.hover = { x, y };
+    const tool = game.tool;
+    if (tool.kind === 'build') {
+      const def = bdef(tool.type);
+      const ax = x - Math.floor((def.w - 1) / 2);
+      const ay = y - Math.floor((def.h - 1) / 2);
+      const res = canBuild(s, 0, tool.type, ax, ay);
+      r.ghost = { type: tool.type, x: ax, y: ay, ok: res.ok };
+      setHint(res.ok ? `${def.name}: ${money(res.cost ?? 0)}. Click to build.` : res.msg);
+    } else {
+      r.ghost = null;
+      if (tool.kind === 'road') setHint(`Road: ${money(BAL.roadCost)} a tile. Drag to lay a line.`);
+      else if (tool.kind === 'bulldoze') setHint('Bulldoze: click a building or private road.');
+      else setHint('');
+    }
+  };
+
+  // ---- pointer input
+  const drag = useRef<{ x: number; y: number; moved: boolean; pan: boolean; tile: { x: number; y: number }; id: number } | null>(null);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef(0);
+  const local = (e: PointerEvent | WheelEvent): [number, number] => {
+    const rect = canvasRef.current!.getBoundingClientRect();
+    return [e.clientX - rect.left, e.clientY - rect.top];
+  };
+  const lineTiles = (a: { x: number; y: number }, b: { x: number; y: number }): number[] => {
+    const out: number[] = [];
+    const horiz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+    if (horiz) for (let x = a.x; x !== b.x + Math.sign(b.x - a.x || 1); x += Math.sign(b.x - a.x || 1)) out.push(a.y * s.map.w + x);
+    else for (let y = a.y; y !== b.y + Math.sign(b.y - a.y || 1); y += Math.sign(b.y - a.y || 1)) out.push(y * s.map.w + a.x);
+    return out.filter((i) => i >= 0 && i < s.map.tile.length);
+  };
+  const onDown = (e: PointerEvent) => {
+    const r = rRef.current;
+    if (!r) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const [x, y] = local(e);
+    touches.current.set(e.pointerId, { x, y });
+    if (touches.current.size === 2) {
+      const [a, b] = [...touches.current.values()];
+      pinch.current = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      drag.current = null;
+      return;
+    }
+    const pan = e.button !== 0 || game.tool.kind !== 'road';
+    drag.current = { x, y, moved: false, pan, tile: r.pick(x, y), id: e.pointerId };
+    if (e.button === 2) game.setTool({ kind: 'inspect' });
+  };
+  const onMove = (e: PointerEvent) => {
+    const r = rRef.current;
+    if (!r) return;
+    const [x, y] = local(e);
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, { x, y });
+    if (touches.current.size === 2) {
+      const [a, b] = [...touches.current.values()];
+      const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      if (pinch.current > 0) r.zoomAt((a!.x + b!.x) / 2, (a!.y + b!.y) / 2, d / pinch.current);
+      pinch.current = d;
+      return;
+    }
+    const d = drag.current;
+    const tile = r.pick(x, y);
+    if (d && d.id === e.pointerId) {
+      const dx = x - d.x;
+      const dy = y - d.y;
+      if (!d.moved && Math.hypot(dx, dy) > 6) d.moved = true;
+      if (d.moved) {
+        if (d.pan) {
+          r.cam.x -= dx / r.cam.zoom;
+          r.cam.y -= dy / r.cam.zoom;
+          d.x = x;
+          d.y = y;
+        } else r.roadPreview = lineTiles(d.tile, tile);
+        return;
+      }
+    }
+    updateGhost(tile.x, tile.y);
+  };
+  const onUp = (e: PointerEvent) => {
+    const r = rRef.current;
+    touches.current.delete(e.pointerId);
+    pinch.current = 0;
+    const d = drag.current;
+    drag.current = null;
+    if (!r || !d || d.id !== e.pointerId) return;
+    if (d.moved) {
+      if (!d.pan && r.roadPreview.length) {
+        game.exec({ t: 'road', firm: 0, tiles: r.roadPreview });
+        r.roadPreview = [];
+      }
+      return;
+    }
+    if (e.button === 0) tileAction(d.tile.x, d.tile.y);
+  };
+
+  // ---- keyboard
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
+      const r = rRef.current;
+      if (!r) return;
+      const k = e.key.toLowerCase();
+      const step = 70 / r.cam.zoom;
+      const ctrl = e.ctrlKey || e.metaKey;
+      const moveCursor = (dx: number, dy: number) => {
+        const h = r.hover ?? { x: 32, y: 32 };
+        const nx = Math.max(0, Math.min(s.map.w - 1, h.x + dx));
+        const ny = Math.max(0, Math.min(s.map.h - 1, h.y + dy));
+        updateGhost(nx, ny);
+        r.centerOn(nx, ny);
+        force((n) => n + 1);
+      };
+      let handled = true;
+      if (ctrl && k === 'z') game.exec({ t: e.shiftKey ? 'redo' : 'undo', firm: 0 });
+      else if (ctrl && k === 'y') game.exec({ t: 'redo', firm: 0 });
+      else if (ctrl && k === 's') void props.onSave('manual');
+      else if (ctrl) handled = false;
+      else if (k === 'arrowleft' || k === 'a') r.cam.x -= step;
+      else if (k === 'arrowright' || k === 'd') r.cam.x += step;
+      else if (k === 'arrowup' || k === 'w') r.cam.y -= step;
+      else if (k === 'arrowdown' || k === 's') r.cam.y += step;
+      else if (k === '+' || k === '=') r.zoomAt(r.width / 2, r.height / 2, 1.2);
+      else if (k === '-' || k === '_') r.zoomAt(r.width / 2, r.height / 2, 1 / 1.2);
+      else if (k === ' ') game.togglePause();
+      else if (k === '1' || k === '2' || k === '3') game.setSpeed(Number(k) as Speed);
+      else if (k === '0') game.setSpeed(0);
+      else if (k === 'escape') {
+        if (game.tool.kind !== 'inspect') game.setTool({ kind: 'inspect' });
+        else if (cat) setCat(null);
+        else setSel(null);
+      } else if (k === 'b') game.setTool({ kind: 'bulldoze' });
+      else if (k === 'r') game.setTool({ kind: 'road' });
+      else if (k === 'q') game.setTool({ kind: 'inspect' });
+      else if (k === 'u') game.exec({ t: 'undo', firm: 0 });
+      else if (k === 'i') moveCursor(0, -1);
+      else if (k === 'k') moveCursor(0, 1);
+      else if (k === 'j') moveCursor(-1, 0);
+      else if (k === 'l') moveCursor(1, 0);
+      else if (k === 'enter' && r.hover) tileAction(r.hover.x, r.hover.y);
+      else if (k === 'g') toggleWin('land');
+      else if (k === 'p') toggleWin('power');
+      else if (k === 'f') toggleWin('finance');
+      else if (k === 'm') toggleWin('market');
+      else if (k === 't') toggleWin('trade');
+      else if (k === 'e') toggleWin('research');
+      else if (k === 'o') toggleWin('ops');
+      else if (k === 'c') toggleWin('town');
+      else if (k === 'v') toggleWin('goals');
+      else if (k === '?' || k === 'h') toggleWin('learn');
+      else handled = false;
+      if (handled) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [game, cat, s]);
+
+  // ---- tutorial auto-advance
+  const tut = scen.tutorial ? tutorialStep(s, game.speed) : null;
+  useEffect(() => {
+    if (tut && tut.index !== s.tutorialStep) game.exec({ t: 'tutorial', step: tut.index }, true);
+  }, [tut?.index]);
+
+  const monthNet = ledgerRevenue(firm.ledger) - ledgerExpenses(firm.ledger);
+  const fp = s.footprint.value;
+  const net = firm.live.exportMW - firm.live.importMW;
+  const roll = s.market.lastRoll;
+  const rollKey = s.market.rolls.length;
+  const selB = sel?.kind === 'building' ? s.buildings.find((b) => b.uid === sel.uid) : undefined;
+  const selP = sel?.kind === 'parcel' ? s.parcels[sel.id] : undefined;
+  const pendingOffers = s.offers.filter((o) => o.to === 0).length;
+  const overall = s.cfg.baseline.provenance.overall?.badge ?? 'OFFLINE';
+
+  return (
+    <div class="game">
+      <canvas
+        ref={canvasRef}
+        class="map"
+        tabIndex={0}
+        aria-label="Isometric map. Arrow keys or WASD pan, plus and minus zoom, I J K L move the build cursor, Enter builds."
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onPointerLeave={() => {
+          if (rRef.current && !drag.current) {
+            rRef.current.ghost = null;
+            rRef.current.hover = null;
+          }
+        }}
+        onWheel={(e) => {
+          e.preventDefault();
+          const [x, y] = local(e);
+          rRef.current?.zoomAt(x, y, e.deltaY < 0 ? 1.15 : 1 / 1.15);
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+      />
+
+      <div class="topbar" role="toolbar" aria-label="Game status">
+        <button class="chip" onClick={props.onMenu} aria-label="Save and return to the main menu" data-testid="hud-menu">
+          <span class="k">Menu</span>
+          <span class="v">☰</span>
+        </button>
+        <div class="chip speed" role="group" aria-label="Game speed">
+          <div style={{ marginRight: '6px' }}>
+            <div class="k">{clockLabel(s.tick)} · {SPEED_LABEL[game.speed]}</div>
+            <div class="v" data-testid="hud-date">
+              {dateLabel(s.tick)}
+            </div>
+          </div>
+          {([0, 1, 2, 3] as Speed[]).map((sp) => (
+            <button key={sp} class={`btn ${game.speed === sp ? 'on' : ''}`} aria-pressed={game.speed === sp} aria-label={SPEED_LABEL[sp]} title={`${SPEED_LABEL[sp]} (${sp === 0 ? 'Space' : sp})`} onClick={() => game.setSpeed(sp)} data-testid={`speed-${sp}`}>
+              {sp === 0 ? '❚❚' : '▶'.repeat(sp)}
+            </button>
+          ))}
+        </div>
+        <button class="chip" onClick={() => toggleWin('finance')} title="Finance (F)">
+          <span class="k">Cash · this month</span>
+          <span class="v" data-testid="hud-cash">
+            {money(firm.cash)} <span class={monthNet >= 0 ? 'pos' : 'neg'}>{monthNet >= 0 ? '+' : ''}{money(monthNet)}</span>
+          </span>
+        </button>
+        <button class="chip" onClick={() => toggleWin('power')} title="Power (P)">
+          <span class="k">
+            Price · set by <i class="swatch" style={{ background: FUEL_COLOR[s.grid.marginalFuel], marginLeft: '3px' }} />
+            {FUEL_LABEL[s.grid.marginalFuel]}
+          </span>
+          <span class="v" data-testid="hud-price">
+            ${s.grid.price.toFixed(0)}/MWh · {net >= 0 ? `+${net.toFixed(0)}` : net.toFixed(0)} MW
+          </span>
+        </button>
+        <button class="chip" onClick={() => toggleWin('town')} title="Global Footprint: shared by every firm (C)">
+          <span class="k">Global Footprint {fp >= BAL.footprint.critical ? '· CRITICAL' : fp >= BAL.footprint.elevated ? '· ELEVATED' : ''}</span>
+          <span class="v row" style={{ gap: '6px', flexWrap: 'nowrap' }}>
+            {fp.toFixed(0)}
+            <Meter value={fp} color={fp >= BAL.footprint.critical ? '#D55E00' : fp >= BAL.footprint.elevated ? '#E69F00' : '#3fbf7f'} marks={[BAL.footprint.elevated, BAL.footprint.critical]} label="Global Footprint" width={84} />
+          </span>
+        </button>
+        <button class="chip hide-sm" onClick={() => toggleWin('town')} title="Public opinion of your firm">
+          <span class="k">Opinion</span>
+          <span class="v">{firm.opinion.toFixed(0)}</span>
+        </button>
+        <button class="chip" onClick={() => toggleWin('goals')} title="Victory points (V)">
+          <span class="k">Victory pts</span>
+          <span class="v" data-testid="hud-vp">
+            {firm.vp.total}
+            {scen.vpTarget < 99 ? ` / ${scen.vpTarget}` : ''}
+          </span>
+        </button>
+        <button class="chip" onClick={() => toggleWin('market')} title="Daily market roll: parcels with the matching token pay out. A 7 draws an event.">
+          <span class="k">Market roll</span>
+          <span class="v">
+            {roll[0] ? (
+              <span class="dice" key={rollKey}>
+                <span class="die roll">{roll[0]}</span>
+                <span class="die roll">{roll[1]}</span>
+                <span style={{ marginLeft: '4px' }}>= {roll[0] + roll[1]}</span>
+              </span>
+            ) : (
+              'at 06:00'
+            )}
+          </span>
+        </button>
+        <button class="chip hide-sm" onClick={() => toggleWin('power')} title="Where this game's starting prices came from">
+          <span class="k">Market data</span>
+          <span class="v">
+            <span class={`tag ${overall}`}>{overall === 'OFFLINE' ? 'OFFLINE (simulated)' : overall}</span>
+          </span>
+        </button>
+        <div class="chip" style={{ flexDirection: 'row', gap: '4px', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%' }} role="group" aria-label="Windows">
+          {WINDOWS.map((w) => (
+            <button key={w.id} class={`btn small ${open.includes(w.id) ? 'on' : ''}`} onClick={() => toggleWin(w.id)} title={`${w.title} (${w.key})`} data-testid={`win-${w.id}`}>
+              {w.short}
+              {w.id === 'trade' && pendingOffers > 0 ? ` (${pendingOffers})` : ''}
+            </button>
+          ))}
+          <select aria-label="Map overlay" value={overlay} onChange={(e) => setOverlay((e.target as HTMLSelectElement).value as OverlayId)} style={{ padding: '0.2em 0.4em' }}>
+            <option value="none">Overlay: none</option>
+            <option value="power">Grid capacity</option>
+            <option value="heat">Heat flow</option>
+            <option value="pollution">Pollution</option>
+            <option value="landValue">Land value</option>
+            <option value="water">Water rights</option>
+            <option value="solar">Solar quality</option>
+            <option value="wind">Wind quality</option>
+          </select>
+          <button class="btn small" aria-pressed={!isMuted()} onClick={() => { setMuted(!isMuted()); force((n) => n + 1); }} aria-label={isMuted() ? 'Turn sound on' : 'Turn sound off'}>
+            {isMuted() ? '🔇' : '🔊'}
+          </button>
+        </div>
+      </div>
+
+      <nav class="toolbar" aria-label="Tools">
+        <ToolBtn label="Inspect" on={game.tool.kind === 'inspect' && !cat} d="M4 4l7 16 2-7 7-2z" onClick={() => { game.setTool({ kind: 'inspect' }); setCat(null); }} />
+        {CATS.map((c) => (
+          <ToolBtn key={c.id} label={c.label} on={cat === c.id} d={c.icon} onClick={() => setCat(cat === c.id ? null : c.id)} testid={`cat-${c.id}`} />
+        ))}
+        <ToolBtn label="Road" on={game.tool.kind === 'road'} d="M7 21 10 3M17 21 14 3M12 6v3M12 12v3M12 18v2" onClick={() => { setCat(null); game.setTool({ kind: 'road' }); }} />
+        <ToolBtn label="Bulldoze" on={game.tool.kind === 'bulldoze'} d="M3 17h12l3-6h3v9H3zM6 17v-5h6v5M5 21h14" onClick={() => { setCat(null); game.setTool({ kind: 'bulldoze' }); }} />
+        <ToolBtn label="Undo" on={false} d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" onClick={() => game.exec({ t: 'undo', firm: 0 })} />
+        <ToolBtn label="Redo" on={false} d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" onClick={() => game.exec({ t: 'redo', firm: 0 })} />
+      </nav>
+
+      {cat && <Palette state={s} cat={cat} tool={game.tool} hint={hint} onPick={(type) => game.setTool({ kind: 'build', type })} onLearn={openLearn} />}
+
+      <aside class="side" aria-label="Details">
+        {selB ? (
+          <BuildingPanel state={s} b={selB} game={game} onLearn={openLearn} onClose={() => setSel(null)} />
+        ) : selP ? (
+          <ParcelPanel state={s} p={selP} game={game} onLearn={openLearn} onClose={() => setSel(null)} />
+        ) : (
+          <Advisor state={s} onOpen={toggleWin} />
+        )}
+        {hint && !cat && game.tool.kind !== 'inspect' && <div class="panel">{hint}</div>}
+      </aside>
+
+      {tut && (
+        <div class="tutorial" role="status" data-testid="tutorial">
+          <b>
+            Step {tut.index + 1} of {TUTORIAL.length}: {tut.title}
+          </b>
+          <span>{tut.text}</span>
+        </div>
+      )}
+
+      <div class="toasts" role="log" aria-live="polite">
+        {game.toasts.map((t) => (
+          <div key={t.id} class={`toast ${t.kind}`}>
+            <span class="ico" aria-hidden="true">
+              {t.kind === 'good' ? '✔' : t.kind === 'bad' ? '✖' : t.kind === 'event' ? '⚡' : t.kind === 'warn' ? '!' : t.kind === 'trade' ? '⇄' : t.kind === 'roll' ? '⚄' : 'i'}
+            </span>
+            <span class="grow">
+              {t.text}{' '}
+              {t.learn && (
+                <button class="btn small" onClick={() => openLearn(t.learn!)}>
+                  Learn why
+                </button>
+              )}{' '}
+              {t.x !== undefined && (
+                <button class="btn small" onClick={() => rRef.current?.centerOn(t.x!, t.y!)}>
+                  Show
+                </button>
+              )}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <GameWindows game={game} open={open} onClose={(id) => setOpen((o) => o.filter((x) => x !== id))} learn={learn} onLearn={openLearn} onSelectParcel={(id) => { setSel({ kind: 'parcel', id }); const p = s.parcels[id]; if (p) rRef.current?.centerOn(p.x0 + 3, p.y0 + 3); }} onSave={props.onSave} onReport={props.onReport} userLabel={props.userLabel} />
+
+      {s.outcome.status !== 'playing' && !s.flags.freePlay && (
+        <div class="modal-back" role="alertdialog" aria-label="Game over">
+          <div class="card">
+            <h2>{s.outcome.status === 'won' ? 'Victory!' : s.outcome.status === 'catastrophe' ? 'Catastrophe' : s.outcome.status === 'timeup' ? 'Time is up' : 'Defeat'}</h2>
+            <p style={{ marginTop: '8px' }}>{s.outcome.reason}</p>
+            <button class="btn primary" onClick={props.onReport} data-testid="open-report">
+              See the report
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ToolBtn(props: { label: string; on: boolean; d: string; onClick: () => void; testid?: string }) {
+  return (
+    <button class={`toolbtn ${props.on ? 'on' : ''}`} aria-pressed={props.on} onClick={props.onClick} data-testid={props.testid}>
+      <Icon d={props.d} />
+      {props.label}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- build palette
+
+function tradeoffs(def: BuildingDef): string[] {
+  const out: string[] = [];
+  const g = def.gen;
+  if (g) {
+    out.push(`${g.mw} MW ${g.dispatchable ? 'dispatchable' : g.fuel === 'solar' || g.fuel === 'wind' ? 'variable' : 'baseload'}`);
+    if (g.ef > 0) out.push(`${g.ef.toFixed(2)} tCO2/MWh`);
+    else out.push('no stack emissions');
+    if (g.fuelPerMWh > 0) out.push(`burns ${g.fuel === 'nuclear' ? 'uranium' : g.fuel}`);
+    if (g.waterPerMWh > 0.001) out.push('thirsty');
+  }
+  if (def.storage) out.push(`${def.storage.mw} MW for ${Math.round(def.storage.mwh / def.storage.mw)} h, ${Math.round(def.storage.efficiency * 100)}% round trip`);
+  if (def.hall) out.push(`${def.hall.itMW} MW of compute`);
+  if (def.cooling) out.push(`cools ${def.cooling.mwt} MW of heat${def.cooling.waterPerMWh > 0 ? ', uses water' : ', no water'}`);
+  if (def.substationMW) out.push(`connects up to ${def.substationMW} MW`);
+  if (def.mw && !def.hall) out.push(`draws ${def.mw} MW`);
+  if (def.process) {
+    const outs = Object.keys(def.process.outputs).map((k) => (k === '@yield' ? "the parcel's resource" : (COMMODITY[k]?.name ?? k)));
+    out.push(`makes ${outs.join(', ')}`);
+  }
+  if (def.quantum) out.push(`earns ${money(def.quantum.revenueDay)}/day, fragile`);
+  out.push(`${def.w}×${def.h} tiles`);
+  return out;
+}
+
+function Palette(props: { state: GameState; cat: string; tool: Tool; hint: string; onPick: (type: string) => void; onLearn: (id: string) => void }) {
+  const s = props.state;
+  const firm = s.firms[0]!;
+  const group = CATS.find((c) => c.id === props.cat)!;
+  const scen = scenarioOf(s.cfg.scenarioId);
+  const items = BUILDINGS.filter((b) => group.cats.includes(b.cat) && !scen.banned?.includes(b.id));
+  return (
+    <div class="palette" role="listbox" aria-label={`${group.label} buildings`}>
+      <h3>{group.label}</h3>
+      {items.map((def) => {
+        const locked = !hasTech(s, firm, def.requires?.tech);
+        const cost = buildCost(s, firm, def);
+        const permit = permitDaysFor(s, firm, def);
+        const on = props.tool.kind === 'build' && props.tool.type === def.id;
+        const techName = def.requires?.tech ? (TECH[def.requires.tech]?.name ?? def.requires.tech) : '';
+        return (
+          <button key={def.id} class={`bcard ${on ? 'on' : ''} ${locked ? 'locked' : ''}`} role="option" aria-selected={on} disabled={locked} onClick={() => props.onPick(def.id)} data-build={def.id}>
+            <img src={buildingIcon(def.id, def.w, def.h, firm.color)} alt="" />
+            <span>
+              <b>{def.name}</b>
+              <span class="stats">
+                <span class="num">{money(cost.total)}</span> · {permit > 0 ? `${permit} d permit + ` : ''}
+                {def.buildDays} d build
+                <br />
+                {tradeoffs(def).join(' · ')}
+                {locked && (
+                  <>
+                    <br />
+                    <b>Needs research: {techName}</b>
+                  </>
+                )}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+      {props.tool.kind === 'build' && (
+        <div class="note" role="status" data-testid="build-hint">
+          <b>{bdef(props.tool.type).name}.</b> {bdef(props.tool.type).blurb}
+          {props.hint && <div style={{ marginTop: '4px' }}>{props.hint}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- inspector panels
+
+const STATE_LABEL: Record<number, string> = { [BState.Permit]: 'Permitting', [BState.Build]: 'Under construction', [BState.On]: 'Operating', [BState.Off]: 'Switched off', [BState.Broken]: 'Damaged, under repair' };
+
+function BuildingPanel(props: { state: GameState; b: Building; game: Game; onLearn: (id: string) => void; onClose: () => void }) {
+  const { state: s, b, game } = props;
+  const def = bdef(b.type);
+  const owner = s.firms[b.firm]!;
+  const mine = b.firm === 0;
+  const p = s.parcels[b.parcel];
+  const learnId = def.gen ? (def.id === 'smr' ? 'smr' : def.id === 'gascc' || def.id === 'gaspeaker' ? 'gas' : def.gen.fuel) : def.storage ? (def.id === 'battery' ? 'batteries' : 'pumped-hydro') : def.hall ? 'data-center' : def.cooling ? 'pue' : def.quantum ? 'quantum-lab' : def.cat === 'mining' ? 'mining' : def.cat === 'factory' ? 'factory' : def.id === 'substation' ? 'substation' : def.id === 'drycask' ? 'nuclear-waste' : '';
+  return (
+    <div class="panel" data-testid="building-panel">
+      <div class="row" style={{ justifyContent: 'space-between' }}>
+        <h3>{def.name}</h3>
+        <button class="btn small" aria-label="Close" onClick={props.onClose}>
+          ✕
+        </button>
+      </div>
+      <div class="dim">
+        <i class="swatch" style={{ background: owner.color }} />
+        {owner.name} · parcel {p ? parcelName(p) : '?'}
+      </div>
+      <p style={{ margin: '6px 0' }}>{def.blurb}</p>
+      <dl class="kv">
+        <dt>Status</dt>
+        <dd>
+          {STATE_LABEL[b.state]}
+          {b.state === BState.Permit || b.state === BState.Build || b.state === BState.Broken ? ` (${Math.ceil(b.days)} days left)` : ''}
+        </dd>
+        {b.state === BState.Build && (b.trucks ?? 0) > 0 && (
+          <>
+            <dt>Deliveries</dt>
+            <dd>{b.trucks} truck(s) still on the road</dd>
+          </>
+        )}
+        {b.state === BState.On && def.gen && (
+          <>
+            <dt>Output now</dt>
+            <dd>
+              {mw(def.gen.mw * Math.abs(b.eff))} of {def.gen.mw} MW
+            </dd>
+          </>
+        )}
+        {b.state === BState.On && def.storage && (
+          <>
+            <dt>Charge</dt>
+            <dd>
+              {(b.soc ?? 0).toFixed(0)} MWh · {b.eff > 0.01 ? 'discharging' : b.eff < -0.01 ? 'charging' : 'idle'}
+            </dd>
+          </>
+        )}
+        {b.state === BState.On && (def.hall || def.process || def.quantum || def.cooling) && (
+          <>
+            <dt>Running at</dt>
+            <dd>{pct(Math.abs(b.eff))}</dd>
+          </>
+        )}
+        {b.why && (
+          <>
+            <dt>Held back by</dt>
+            <dd>{b.why}</dd>
+          </>
+        )}
+        {def.quantum && (
+          <>
+            <dt>Site quality</dt>
+            <dd>{pct(b.quality ?? 1)}</dd>
+          </>
+        )}
+        <dt>Upkeep</dt>
+        <dd>
+          {money(def.opexDay)}/day · {def.workers} staff
+        </dd>
+        <dt>Invested</dt>
+        <dd>{money(b.paid)}</dd>
+      </dl>
+      <div class="row" style={{ marginTop: '8px' }}>
+        {mine && (b.state === BState.On || b.state === BState.Off) && (
+          <button class="btn small" onClick={() => game.exec({ t: 'toggle', firm: 0, uid: b.uid })}>
+            {b.state === BState.On ? 'Switch off' : 'Switch on'}
+          </button>
+        )}
+        {mine && (
+          <button
+            class="btn small danger"
+            onClick={() => {
+              game.exec({ t: 'demolish', firm: 0, x: b.x, y: b.y });
+              props.onClose();
+            }}
+          >
+            Demolish
+          </button>
+        )}
+        {learnId && (
+          <button class="btn small" onClick={() => props.onLearn(learnId)}>
+            Learn
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ParcelPanel(props: { state: GameState; p: Parcel; game: Game; onLearn: (id: string) => void; onClose: () => void }) {
+  const { state: s, p, game } = props;
+  const firm = s.firms[0]!;
+  const type = PARCEL_TYPES[p.type];
+  const owner = p.owner >= 0 ? s.firms[p.owner] : undefined;
+  const min = minBid(p);
+  const [bid, setBid] = useState(min);
+  useEffect(() => setBid(min), [p.id, min]);
+  const c = p.yield ? COMMODITY[p.yield] : undefined;
+  const geo = bdef('geothermal');
+  const q = interconnectQuote(s, firm, 100);
+  const first = !s.parcels.some((x) => x.owner === 0);
+  return (
+    <div class="panel" data-testid="parcel-panel">
+      <div class="row" style={{ justifyContent: 'space-between' }}>
+        <h3>
+          Parcel {parcelName(p)}: {type?.name}
+        </h3>
+        <button class="btn small" aria-label="Close" onClick={props.onClose}>
+          ✕
+        </button>
+      </div>
+      <p class="muted" style={{ margin: '4px 0' }}>
+        {type?.blurb}
+      </p>
+      <dl class="kv">
+        <dt>Owner</dt>
+        <dd>
+          {owner ? (
+            <>
+              <i class="swatch" style={{ background: owner.color }} />
+              {owner.name}
+            </>
+          ) : (
+            'For sale'
+          )}
+        </dd>
+        <dt>
+          <Term id="powered-land" onLearn={props.onLearn}>
+            Grid allotment
+          </Term>
+        </dt>
+        <dd>
+          {p.gridMW} MW{p.queueMW > 0 ? ` (+${p.queueMW} MW in the queue)` : ''}
+        </dd>
+        <dt>Water rights</dt>
+        <dd>{p.waterAF} acre-ft/day</dd>
+        <dt>Solar / wind quality</dt>
+        <dd>
+          {Math.round(p.solar * 100)} / {Math.round(p.wind * 100)}
+        </dd>
+        <dt>
+          <Term id="heat-flow" onLearn={props.onLearn}>
+            Heat flow
+          </Term>
+        </dt>
+        <dd>
+          {p.heat.toFixed(2)}
+          {p.heat >= (geo.requires?.heatWithEgs ?? 0.25) ? ` · drilling odds ${pct(drillOdds(s, firm, p, geo))}` : ' · too cool for geothermal'}
+        </dd>
+        <dt>
+          <Term id="market-roll" onLearn={props.onLearn}>
+            Market roll
+          </Term>
+        </dt>
+        <dd>{p.token ? `on a ${p.token}: ${p.yieldQty} ${c?.tradeUnit ?? ''} of ${c?.name ?? p.yield}` : 'no yield'}</dd>
+        {p.river && (
+          <>
+            <dt>River</dt>
+            <dd>Hydro and pumped storage possible</dd>
+          </>
+        )}
+      </dl>
+      {p.owner === -1 && (
+        <div class="col" style={{ marginTop: '8px' }}>
+          {p.auction && (
+            <div class="note warn">
+              Auction open: high bid {money(p.auction.highBid)} by {s.firms[p.auction.highFirm]?.name}. Closes in {Math.max(0, p.auction.endsDay - Math.floor(s.tick / 24))} day(s).
+            </div>
+          )}
+          <div class="row">
+            <input type="number" aria-label="Your bid in dollars" value={bid} step={50000} min={min} onInput={(e) => setBid(Number((e.target as HTMLInputElement).value))} style={{ width: '130px' }} />
+            <button class="btn primary" onClick={() => game.exec({ t: 'bid', firm: 0, parcel: p.id, amount: bid })} data-testid="bid">
+              {first ? 'Buy' : 'Bid'} {money(bid)}
+            </button>
+          </div>
+          <div class="dim">{first ? 'Your first parcel is uncontested. After that, rivals may outbid you during a three-day auction.' : `Minimum ${money(min)}. Rivals may outbid you before the auction closes.`}</div>
+        </div>
+      )}
+      {p.owner === 0 && (
+        <div class="row" style={{ marginTop: '8px' }}>
+          <button class="btn small" disabled={p.queueMW > 0} onClick={() => game.exec({ t: 'interconnect', firm: 0, parcel: p.id, mw: 100 })} title="Join the interconnection queue for more grid capacity">
+            +100 MW grid ({money(q.cost)}, {q.days} d)
+          </button>
+          <button class="btn small" onClick={() => game.exec({ t: 'sellParcel', firm: 0, parcel: p.id })}>
+            Sell
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- advisor
+
+/** Rule-based advice: each tip states what is happening and why. */
+export function adviceFor(s: GameState): { who: string; text: string; win?: WinId }[] {
+  const firm = s.firms[0]!;
+  const d = derived(s)[0]!;
+  const out: { who: string; text: string; win?: WinId }[] = [];
+  const g = s.grid;
+  if (d.parcels.length === 0) out.push({ who: 'Land agent', text: 'You own no land yet. Open the Land office, pick a parcel with a good grid allotment and buy it: your first parcel is uncontested.', win: 'land' });
+  else if (d.gridCap === 0) out.push({ who: 'Grid engineer', text: 'Your parcel is not connected. Build a Substation (Grid tools) so it can draw and sell power.' });
+  else if (d.halls.length === 0 && d.procs.length === 0 && d.all.every((b) => !bdef(b.type).hall)) out.push({ who: 'CFO', text: 'Nothing is earning yet. A data hall (Compute tools) plus a cooling plant gives you steady lease income.' });
+  if (firm.live.coolShort > 0.02) out.push({ who: 'Operations', text: `Your halls make more heat than your cooling plants can remove (${pct(firm.live.coolShort)} short), so servers are throttling and tenants notice. Add cooling.`, win: 'ops' });
+  if (firm.dcTripped) out.push({ who: 'Operations', text: 'Your halls tripped on over-temperature after the cooling plants lost power. Batteries or on-site generation would have carried the critical load through.', win: 'ops' });
+  if (firm.live.shedMW > 0.5) out.push({ who: 'Grid engineer', text: `You are shedding ${firm.live.shedMW.toFixed(0)} MW. ${firm.live.importMW >= firm.live.gridCapMW - 1 ? 'Your interconnection is at its limit: request more grid capacity on a parcel, or generate on site.' : 'The regional grid is short and industry is curtailed first: own generation or storage protects you.'}`, win: 'power' });
+  if (g.reserve < 0.06 && g.demandMW > 0) out.push({ who: 'Grid engineer', text: `The region's reserve margin is only ${pct(Math.max(0, g.reserve))}. Prices spike when supply is this tight; dispatchable plants and storage earn the most in these hours.`, win: 'power' });
+  if (firm.live.curtailedMW > 5) out.push({ who: 'Grid engineer', text: `${firm.live.curtailedMW.toFixed(0)} MW of your generation is being wasted because it exceeds your load plus your interconnection limit. Add storage, load, or grid capacity.`, win: 'power' });
+  if (s.footprint.value >= BAL.footprint.elevated) out.push({ who: 'Community liaison', text: `The Global Footprint is ${s.footprint.value.toFixed(0)}. It hurts every firm: smog alerts, a higher carbon price and, if it stays critical, catastrophe. Propose a footprint pact and replace fossil output.`, win: 'trade' });
+  if (firm.opinion < 35) out.push({ who: 'Community liaison', text: `Public opinion of your firm is ${firm.opinion.toFixed(0)}. Permits slow down as it falls and freeze below 15. See what is driving it.`, win: 'town' });
+  if (firm.cash < 5e6 && d.all.length > 0) out.push({ who: 'CFO', text: 'Cash is nearly gone. Borrow against your assets in Finance, or sell stockpiled commodities in the Market.', win: 'finance' });
+  if (!firm.researching && firm.techs.length < 24 && d.all.length > 2) out.push({ who: 'Chief scientist', text: 'No research is under way. Research unlocks denser halls, better plants and victory points.', win: 'research' });
+  if (firm.waste > d.wasteCap * 0.85 && d.wasteCap > 0) out.push({ who: 'Safety officer', text: 'Used-fuel storage is almost full. Build a dry cask pad or your reactor must stop.' });
+  if (s.offers.some((o) => o.to === 0)) out.push({ who: 'Trade desk', text: 'A rival has sent you an offer. It expires in a few days.', win: 'trade' });
+  if (out.length === 0) out.push({ who: 'Advisor', text: 'All quiet. Watch the dispatch chart for the evening peak, or plan your next expansion.', win: 'power' });
+  return out.slice(0, 3);
+}
+
+function Advisor(props: { state: GameState; onOpen: (id: WinId) => void }) {
+  const tips = useMemo(() => adviceFor(props.state), [Math.floor(props.state.tick / 6)]);
+  return (
+    <div class="panel" aria-label="Advisors">
+      <h3>Advisors</h3>
+      {tips.map((t) => (
+        <p key={t.text} style={{ margin: '6px 0' }}>
+          <b>{t.who}:</b> {t.text}{' '}
+          {t.win && (
+            <button class="btn small" onClick={() => props.onOpen(t.win!)}>
+              Open
+            </button>
+          )}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- tutorial
+
+const TUTORIAL: { title: string; text: string; done: (s: GameState, speed: number) => boolean }[] = [
+  { title: 'Buy powered land', text: 'Click any parcel on the map (or open Land) and buy it. Look for a big grid allotment: that is how much power the site may exchange with the grid.', done: (s) => s.parcels.some((p) => p.owner === 0) },
+  { title: 'Connect it', text: 'Open the Grid tools on the left and place a Substation on your parcel, touching the road.', done: (s) => s.buildings.some((b) => b.firm === 0 && b.type === 'substation') },
+  { title: 'Build something that earns', text: 'Open Compute and place an air-cooled Data hall next to the substation. Then add a cooling plant: halls turn every watt into heat.', done: (s) => s.buildings.some((b) => b.firm === 0 && !!bdef(b.type).hall) && s.buildings.some((b) => b.firm === 0 && !!bdef(b.type).cooling) },
+  { title: 'Let time run', text: 'Press Space or a speed button. Trucks bring materials, permits clear and construction finishes. The clock runs one game hour per tick.', done: (s, speed) => s.tick > 48 && speed >= 0 },
+  { title: 'Read the grid', text: 'Open Power (P). The dispatch chart stacks every source against demand; the last plant needed sets the price for everyone.', done: (s) => s.tick > 24 * 20 },
+  { title: 'Add your own power', text: 'Open Power tools and build a plant. Compare the cards: each source has an honest trade-off in cost, speed, emissions and reliability.', done: (s) => s.buildings.some((b) => b.firm === 0 && !!bdef(b.type).gen) },
+  { title: 'Research and trade', text: 'Pick a technology in Research (E). Every morning two dice are rolled: parcels with the matching token pay out, and a 7 draws an event. Then you are on your own: reach 3 victory points.', done: (s) => s.firms[0]!.researching !== null || s.firms[0]!.techs.length > 0 },
+];
+
+function tutorialStep(s: GameState, speed: number): { index: number; title: string; text: string } | null {
+  for (let i = 0; i < TUTORIAL.length; i++) {
+    const t = TUTORIAL[i]!;
+    if (!t.done(s, speed)) return { index: i, title: t.title, text: t.text };
+  }
+  return null;
+}

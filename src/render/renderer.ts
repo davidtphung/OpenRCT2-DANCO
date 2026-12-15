@@ -1,0 +1,780 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The map renderer. It only ever reads the game state: it never changes it, so
+// the simulation stays deterministic no matter how many frames are drawn.
+//
+// Frame recipe: cached ground layer (rebuilt only when the map changes), data
+// overlay, parcel borders and tokens, then every object (scenery, buildings,
+// trucks) sorted back to front, then cursor, particles and floating labels.
+
+import { BState, Tile, bdef, dayOf, hash2, region as regionOf, solarFactor, windFactor, type Building, type GameState, type Parcel } from '../sim';
+import { TOKEN_PIPS } from '../sim';
+import { FUEL_COLOR, HH, HW, TH, TW, ramp, rgba, screenToWorld, shade, tileToWorld, worldToTile, type Camera } from './iso';
+import { buildingSprite, scenerySprite, WIND_HUB, WIND_TOWERS } from './sprites';
+
+export type OverlayId = 'none' | 'power' | 'heat' | 'pollution' | 'landValue' | 'water' | 'solar' | 'wind';
+
+export interface Ghost {
+  type: string;
+  x: number;
+  y: number;
+  ok: boolean;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  max: number;
+  size: number;
+  color: string;
+  grow: number;
+}
+
+interface Floater {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+}
+
+interface Pop {
+  uid: number;
+  t: number;
+}
+
+const GROUND: Record<string, string> = {
+  plains: '#9bc27a',
+  forest: '#7fae6c',
+  river: '#a4c98a',
+  ridge: '#b3a183',
+  mesa: '#c79a6b',
+  flats: '#d9c79a',
+  playa: '#e3dcc6',
+  basin: '#b8b98a',
+  seam: '#96a082',
+  hotspring: '#c2ad8d',
+};
+const DESERT_TINT = '#d6bf8f';
+
+const RESOURCE_COLOR: Record<string, string> = {
+  carbon: '#2f7d46',
+  water: '#0072B2',
+  copper: '#b5651d',
+  uranium: '#7a9a01',
+  silicon: '#8fa3b5',
+  lithium: '#b784c9',
+  gas: '#E69F00',
+  coal: '#3d3d3d',
+  helium: '#d06aa0',
+  rareEarths: '#8a6fb0',
+};
+
+export class Renderer {
+  cam: Camera = { x: 0, y: 1040, zoom: 0.8 };
+  overlay: OverlayId = 'none';
+  hover: { x: number; y: number } | null = null;
+  ghost: Ghost | null = null;
+  roadPreview: number[] = [];
+  selectedParcel = -1;
+  showTokens = true;
+  reducedMotion = false;
+  /** Draw frame time in ms (rolling average), for the performance HUD. */
+  frameMs = 0;
+
+  private ctx: CanvasRenderingContext2D;
+  private groundCanvas: HTMLCanvasElement | null = null;
+  private groundKey = '';
+  private particles: Particle[] = [];
+  private floaters: Floater[] = [];
+  private pops: Pop[] = [];
+  private shake = 0;
+  private objs: { depth: number; kind: number; a: number; b: number; ref: Building | null }[] = [];
+  private lastYieldKey = '';
+  private yieldFlash = 0;
+  width = 0;
+  height = 0;
+  private dpr = 1;
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    private getState: () => GameState,
+  ) {
+    this.ctx = canvas.getContext('2d')!;
+    this.resize();
+  }
+
+  resize(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.width = Math.max(1, rect.width);
+    this.height = Math.max(1, rect.height);
+    this.canvas.width = Math.round(this.width * this.dpr);
+    this.canvas.height = Math.round(this.height * this.dpr);
+  }
+
+  /** Tile under a screen position (may be outside the map). */
+  pick(sx: number, sy: number): { x: number; y: number } {
+    const [wx, wy] = screenToWorld(this.cam, sx, sy, this.width, this.height);
+    const [tx, ty] = worldToTile(wx, wy);
+    return { x: Math.floor(tx), y: Math.floor(ty) };
+  }
+
+  centerOn(tx: number, ty: number): void {
+    const [wx, wy] = tileToWorld(tx + 0.5, ty + 0.5);
+    this.cam.x = wx;
+    this.cam.y = wy;
+  }
+
+  zoomAt(sx: number, sy: number, factor: number): void {
+    const before = screenToWorld(this.cam, sx, sy, this.width, this.height);
+    this.cam.zoom = Math.max(0.3, Math.min(2.5, this.cam.zoom * factor));
+    const after = screenToWorld(this.cam, sx, sy, this.width, this.height);
+    this.cam.x += before[0] - after[0];
+    this.cam.y += before[1] - after[1];
+  }
+
+  clampCamera(): void {
+    const s = this.getState().map.w;
+    this.cam.x = Math.max(-s * HW, Math.min(s * HW, this.cam.x));
+    this.cam.y = Math.max(-TH, Math.min(s * TH + TH, this.cam.y));
+  }
+
+  // ---------------------------------------------------------------- juice
+
+  burst(tx: number, ty: number, color: string, count = 14): void {
+    if (this.reducedMotion) return;
+    const [wx, wy] = tileToWorld(tx + 0.5, ty + 0.5);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.4 + Math.random() * 1.4;
+      this.particles.push({ x: wx, y: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.5 - 1.2, life: 0, max: 26 + Math.random() * 18, size: 2 + Math.random() * 2.5, color, grow: 0 });
+    }
+  }
+
+  floatText(tx: number, ty: number, text: string, color = '#ffffff'): void {
+    const [wx, wy] = tileToWorld(tx + 0.5, ty + 0.5);
+    this.floaters.push({ x: wx, y: wy - 20, text, color, life: 0 });
+  }
+
+  pop(uid: number): void {
+    this.pops.push({ uid, t: 0 });
+  }
+
+  nudge(amount: number): void {
+    if (!this.reducedMotion) this.shake = Math.max(this.shake, amount);
+  }
+
+  // ---------------------------------------------------------------- ground cache
+
+  private buildGround(state: GameState): void {
+    const m = state.map;
+    const worldW = (m.w + m.h) * HW;
+    const worldH = (m.w + m.h) * HH;
+    if (!this.groundCanvas) {
+      this.groundCanvas = document.createElement('canvas');
+      this.groundCanvas.width = worldW;
+      this.groundCanvas.height = worldH + TH;
+    }
+    const c = this.groundCanvas.getContext('2d')!;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, this.groundCanvas.width, this.groundCanvas.height);
+    c.translate(m.h * HW, 0);
+    const biome = regionOf(state.cfg.regionId).climate.biome;
+    const diamond = (wx: number, wy: number) => {
+      c.beginPath();
+      c.moveTo(wx, wy);
+      c.lineTo(wx + HW, wy + HH);
+      c.lineTo(wx, wy + TH);
+      c.lineTo(wx - HW, wy + HH);
+      c.closePath();
+    };
+    for (let y = 0; y < m.h; y++) {
+      for (let x = 0; x < m.w; x++) {
+        const i = y * m.w + x;
+        const t = m.tile[i] as number;
+        const [wx, wy] = tileToWorld(x, y);
+        const pid = m.parcel[i] as number;
+        const p = pid >= 0 ? state.parcels[pid] : undefined;
+        const n = hash2(x, y, 3);
+        let color: string;
+        if (t === Tile.Water) color = shade('#4f95d6', 0.94 + n * 0.12);
+        else if (t === Tile.Road || t === Tile.Bridge) color = t === Tile.Bridge ? '#8f8a80' : '#6f7480';
+        else if (t === Tile.PrivateRoad) color = '#8b8f97';
+        else if (t === Tile.Town) color = '#b7c7a0';
+        else {
+          let base = GROUND[p?.type ?? 'plains'] ?? GROUND.plains!;
+          if (biome === 'desert' && (p?.type === 'plains' || p?.type === 'ridge')) base = DESERT_TINT;
+          color = shade(base, 0.95 + n * 0.1);
+        }
+        diamond(wx, wy);
+        c.fillStyle = color;
+        c.fill();
+        if (t === Tile.Road || t === Tile.Bridge || t === Tile.PrivateRoad) {
+          // centre line along the road's direction
+          const horiz = y % 8 === 0 && t !== Tile.PrivateRoad;
+          const vert = x % 8 === 0 && t !== Tile.PrivateRoad;
+          c.strokeStyle = t === Tile.PrivateRoad ? 'rgba(255,255,255,0.25)' : 'rgba(255,225,130,0.75)';
+          c.lineWidth = 1;
+          c.setLineDash([4, 4]);
+          c.beginPath();
+          if (horiz) {
+            c.moveTo(wx - HW / 2, wy + HH / 2);
+            c.lineTo(wx + HW / 2, wy + HH * 1.5);
+          }
+          if (vert) {
+            c.moveTo(wx + HW / 2, wy + HH / 2);
+            c.lineTo(wx - HW / 2, wy + HH * 1.5);
+          }
+          c.stroke();
+          c.setLineDash([]);
+        } else if (t === Tile.Water) {
+          c.strokeStyle = 'rgba(255,255,255,0.22)';
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(wx - 10 + n * 8, wy + HH);
+          c.lineTo(wx + 2 + n * 8, wy + HH);
+          c.stroke();
+        } else if (p && p.type === 'hotspring' && n > 0.9) {
+          c.fillStyle = 'rgba(120,200,220,0.7)';
+          c.beginPath();
+          c.ellipse(wx, wy + HH, 9, 4.5, 0, 0, Math.PI * 2);
+          c.fill();
+        } else if (p && p.type === 'playa' && n > 0.6) {
+          c.strokeStyle = 'rgba(255,255,255,0.5)';
+          c.lineWidth = 0.6;
+          c.beginPath();
+          c.moveTo(wx - 8, wy + HH - 2);
+          c.lineTo(wx + 6, wy + HH + 3);
+          c.stroke();
+        } else if (p && (p.type === 'seam' || p.type === 'basin') && n > 0.93) {
+          c.fillStyle = p.type === 'seam' ? 'rgba(40,40,40,0.5)' : 'rgba(200,140,20,0.45)';
+          c.beginPath();
+          c.ellipse(wx, wy + HH, 6, 3, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- frame
+
+  draw(now: number): void {
+    const t0 = performance.now();
+    const state = this.getState();
+    const m = state.map;
+    const ctx = this.ctx;
+    const roads = state.flags.rev ?? 0;
+    const key = `${state.cfg.seed}|${state.cfg.regionId}|${roads}|${state.parcels.length}`;
+    if (key !== this.groundKey) {
+      this.buildGround(state);
+      this.groundKey = key;
+    }
+    this.clampCamera();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const sky = ctx.createLinearGradient(0, 0, 0, this.height);
+    sky.addColorStop(0, '#1d2f3d');
+    sky.addColorStop(1, '#27404f');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    let shx = 0;
+    let shy = 0;
+    if (this.shake > 0.05) {
+      shx = (Math.random() - 0.5) * this.shake;
+      shy = (Math.random() - 0.5) * this.shake;
+      this.shake *= 0.86;
+    }
+    const z = this.cam.zoom;
+    ctx.translate(this.width / 2 + shx, this.height / 2 + shy);
+    ctx.scale(z, z);
+    ctx.translate(-this.cam.x, -this.cam.y);
+    ctx.imageSmoothingEnabled = true;
+    if (this.groundCanvas) ctx.drawImage(this.groundCanvas, -m.h * HW, 0);
+
+    // visible tile bounds
+    const corners = [
+      screenToWorld(this.cam, 0, 0, this.width, this.height),
+      screenToWorld(this.cam, this.width, 0, this.width, this.height),
+      screenToWorld(this.cam, 0, this.height + 160 * z, this.width, this.height),
+      screenToWorld(this.cam, this.width, this.height + 160 * z, this.width, this.height),
+    ].map(([wx, wy]) => worldToTile(wx, wy));
+    const minX = Math.max(0, Math.floor(Math.min(...corners.map((c) => c[0]))) - 1);
+    const maxX = Math.min(m.w - 1, Math.ceil(Math.max(...corners.map((c) => c[0]))) + 1);
+    const minY = Math.max(0, Math.floor(Math.min(...corners.map((c) => c[1]))) - 1);
+    const maxY = Math.min(m.h - 1, Math.ceil(Math.max(...corners.map((c) => c[1]))) + 1);
+
+    if (this.overlay !== 'none') this.drawOverlay(state, minX, maxX, minY, maxY);
+    this.drawParcels(state, now);
+    this.drawObjects(state, now, minX, maxX, minY, maxY);
+    this.drawCursor(state);
+    this.drawEffects(state);
+
+    // day/night tint
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const hour = state.tick % 24;
+    const night = hour < 5 || hour >= 21 ? 0.26 : hour < 7 ? 0.26 * (1 - (hour - 5) / 2) : hour >= 19 ? 0.26 * ((hour - 19) / 2) : 0;
+    if (night > 0.01) {
+      ctx.fillStyle = `rgba(14,24,54,${night})`;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+    this.frameMs += (performance.now() - t0 - this.frameMs) * 0.1;
+  }
+
+  private diamondPath(x: number, y: number, w = 1, h = 1): void {
+    const ctx = this.ctx;
+    const [ax, ay] = tileToWorld(x, y);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax + w * HW, ay + w * HH);
+    ctx.lineTo(ax + (w - h) * HW, ay + (w + h) * HH);
+    ctx.lineTo(ax - h * HW, ay + h * HH);
+    ctx.closePath();
+  }
+
+  private drawOverlay(state: GameState, minX: number, maxX: number, minY: number, maxY: number): void {
+    const ctx = this.ctx;
+    const m = state.map;
+    const ov = this.overlay;
+    if (ov === 'pollution' || ov === 'landValue') {
+      const src = ov === 'pollution' ? state.pollution : state.landValue;
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const v = (src[y * m.w + x] as number) / (ov === 'pollution' ? 160 : 255);
+          if (ov === 'pollution' && v < 0.02) continue;
+          this.diamondPath(x, y);
+          ctx.fillStyle = ov === 'pollution' ? `rgba(90,40,20,${Math.min(0.78, 0.15 + v * 0.7)})` : rgbaRamp(v, 0.55);
+          ctx.fill();
+        }
+      }
+      return;
+    }
+    // parcel-level overlays
+    for (const p of state.parcels) {
+      if (p.owner === -2) continue;
+      let v = 0;
+      if (ov === 'heat') v = p.heat;
+      else if (ov === 'solar') v = p.solar;
+      else if (ov === 'wind') v = p.wind;
+      else if (ov === 'water') v = Math.min(1, p.waterAF / 16);
+      else if (ov === 'power') v = Math.min(1, p.gridMW / 300);
+      this.diamondPath(p.x0, p.y0, p.size, p.size);
+      ctx.fillStyle = rgbaRamp(v, 0.6);
+      ctx.fill();
+      const [cx, cy] = tileToWorld(p.x0 + p.size / 2, p.y0 + p.size / 2);
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.lineWidth = 3;
+      ctx.font = '700 15px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      const label = ov === 'power' ? `${p.gridMW} MW` : ov === 'water' ? `${p.waterAF} AF/d` : `${Math.round(v * 100)}`;
+      ctx.strokeText(label, cx, cy + 5);
+      ctx.fillText(label, cx, cy + 5);
+    }
+  }
+
+  private drawParcels(state: GameState, now: number): void {
+    const ctx = this.ctx;
+    const yKey = `${dayOf(state.tick)}|${state.market.lastYieldParcels.join(',')}`;
+    if (yKey !== this.lastYieldKey) {
+      this.lastYieldKey = yKey;
+      this.yieldFlash = state.market.lastYieldParcels.length ? 1 : 0;
+      for (const id of state.market.lastYieldParcels) {
+        const p = state.parcels[id];
+        if (p && p.owner === 0) this.floatText(p.x0 + 3, p.y0 + 3, `+ ${p.yield}`, '#fff3b0');
+      }
+    }
+    this.yieldFlash *= 0.985;
+    for (const p of state.parcels) {
+      if (p.owner === -2) continue;
+      const owner = p.owner >= 0 ? state.firms[p.owner] : undefined;
+      const selected = p.id === this.selectedParcel;
+      if (owner || selected || p.auction) {
+        this.diamondPath(p.x0 - 0.05, p.y0 - 0.05, p.size + 0.1, p.size + 0.1);
+        if (owner) {
+          ctx.fillStyle = rgba(owner.color, 0.1);
+          ctx.fill();
+          ctx.strokeStyle = owner.color;
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([]);
+          ctx.stroke();
+        }
+        if (p.auction) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 5]);
+          ctx.lineDashOffset = -(now / 60) % 11;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (selected) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+      }
+      if (state.market.lastYieldParcels.includes(p.id) && this.yieldFlash > 0.03) {
+        this.diamondPath(p.x0, p.y0, p.size, p.size);
+        ctx.fillStyle = `rgba(255,240,150,${this.yieldFlash * 0.5})`;
+        ctx.fill();
+      }
+      // market-roll token
+      if (this.showTokens && p.token > 0 && this.cam.zoom > 0.42) {
+        const [cx, cy] = tileToWorld(p.x0 + 0.9, p.y0 + 0.9);
+        const hot = p.token === 6 || p.token === 8;
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.beginPath();
+        ctx.ellipse(cx + 1.5, cy + 2.5, 13, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f6efdd';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 13, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = RESOURCE_COLOR[p.yield ?? ''] ?? '#555';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.fillStyle = hot ? '#b3261e' : '#2b2b2b';
+        ctx.font = `${hot ? 800 : 700} 11px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(String(p.token), cx, cy + 2);
+        const pips = TOKEN_PIPS[p.token] ?? 0;
+        for (let i = 0; i < pips; i++) {
+          ctx.beginPath();
+          ctx.arc(cx - (pips - 1) * 1.6 + i * 3.2, cy + 5.5, 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  private drawObjects(state: GameState, now: number, minX: number, maxX: number, minY: number, maxY: number): void {
+    const ctx = this.ctx;
+    const m = state.map;
+    const objs = this.objs;
+    objs.length = 0;
+    const biome = regionOf(state.cfg.regionId).climate.biome;
+    // scenery from the tile grid
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const t = m.tile[y * m.w + x] as number;
+        if (t === Tile.Trees || t === Tile.Rocks || t === Tile.Town) objs.push({ depth: x + y + 0.5, kind: t, a: x, b: y, ref: null });
+      }
+    }
+    for (const b of state.buildings) {
+      const def = bdef(b.type);
+      if (b.x + def.w < minX || b.x > maxX || b.y + def.h < minY || b.y > maxY) continue;
+      objs.push({ depth: b.x + def.w - 1 + b.y + def.h - 1 + 0.6, kind: 100, a: b.x, b: b.y, ref: b });
+    }
+    for (let i = 0; i < state.trucks.length; i++) {
+      const t = state.trucks[i]!;
+      const idx = Math.min(t.path.length - 1, Math.floor(t.pos));
+      const tile = t.path[idx] as number;
+      const x = tile % m.w;
+      const y = Math.floor(tile / m.w);
+      if (x < minX || x > maxX || y < minY || y > maxY) continue;
+      objs.push({ depth: x + y + 0.8, kind: 200, a: i, b: 0, ref: null });
+    }
+    objs.sort((p, q) => p.depth - q.depth);
+
+    const season = Math.cos((2 * Math.PI * ((dayOf(state.tick) % 360) - 195)) / 360);
+    for (const o of objs) {
+      if (o.kind === 100) {
+        this.drawBuilding(state, o.ref!, now);
+      } else if (o.kind === 200) {
+        this.drawTruck(state, o.a);
+      } else {
+        const h = hash2(o.a, o.b, 11);
+        let kind: string;
+        if (o.kind === Tile.Trees) kind = `tree${Math.floor(h * 3)}`;
+        else if (o.kind === Tile.Rocks) kind = 'rock';
+        else {
+          const cx = Math.abs(o.a - 32);
+          const cy = Math.abs(o.b - 32);
+          const core = cx < 5 && cy < 5;
+          kind = core && h > 0.55 ? 'block' : h > 0.86 ? 'shop' : `house${Math.floor(h * 4)}`;
+        }
+        const sp = scenerySprite(kind, biome);
+        const [wx, wy] = tileToWorld(o.a, o.b);
+        ctx.drawImage(sp.canvas, wx + sp.ox, wy + sp.oy, sp.w, sp.h);
+        if (o.kind === Tile.Town && (state.tick % 24 >= 19 || state.tick % 24 < 6) && h > 0.3 && state.grid.shedTownMW < 1) {
+          ctx.fillStyle = 'rgba(255,214,120,0.9)';
+          ctx.fillRect(wx - 3, wy + HH - 5, 2.4, 2.4);
+        }
+      }
+    }
+    void season;
+  }
+
+  private drawBuilding(state: GameState, b: Building, now: number): void {
+    const ctx = this.ctx;
+    const def = bdef(b.type);
+    const firm = state.firms[b.firm];
+    const color = firm?.color ?? '#999999';
+    const variant = b.state === BState.Permit ? 'permit' : b.state === BState.Build ? 'site' : 'on';
+    const sp = buildingSprite(b.type, def.w, def.h, color, variant);
+    const [wx, wy] = tileToWorld(b.x, b.y);
+    let scale = 1;
+    const pop = this.pops.find((p) => p.uid === b.uid);
+    if (pop) scale = 1 + 0.16 * Math.sin(Math.min(1, pop.t / 16) * Math.PI);
+    const off = b.state === BState.Off || b.state === BState.Broken;
+    if (off) ctx.globalAlpha = 0.6;
+    if (scale !== 1) {
+      const cx = wx + (def.w - def.h) * HW * 0.5;
+      const cy = wy + (def.w + def.h) * HH;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.translate(-cx, -cy);
+      ctx.drawImage(sp.canvas, wx + sp.ox, wy + sp.oy, sp.w, sp.h);
+      ctx.restore();
+    } else ctx.drawImage(sp.canvas, wx + sp.ox, wy + sp.oy, sp.w, sp.h);
+    ctx.globalAlpha = 1;
+    const P = (u: number, v: number, zz: number): [number, number] => [wx + (u - v) * HW, wy + (u + v) * HH - zz];
+
+    if (b.state === BState.Permit || b.state === BState.Build) {
+      // progress bar
+      const frac = b.daysTotal > 0 ? 1 - b.days / b.daysTotal : 0;
+      const [bx, by] = P(def.w / 2, def.h / 2, b.state === BState.Build ? 34 : 22);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(bx - 17, by - 3, 34, 6);
+      ctx.fillStyle = b.state === BState.Permit ? '#d9d9d9' : '#ffd34d';
+      ctx.fillRect(bx - 16, by - 2, 32 * Math.max(0, Math.min(1, frac)), 4);
+      if (this.cam.zoom > 0.6) {
+        ctx.font = '600 8px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(b.state === BState.Permit ? 'PERMIT' : 'BUILD', bx, by - 5);
+      }
+      return;
+    }
+    if (b.state !== BState.On) {
+      const [ix, iy] = P(def.w / 2, def.h / 2, 30);
+      this.badge(ix, iy, b.state === BState.Broken ? '!' : 'II', b.state === BState.Broken ? '#D55E00' : '#777');
+      return;
+    }
+    const eff = Math.abs(b.eff);
+    const motion = !this.reducedMotion;
+    // --- live details drawn on top of the cached sprite
+    const gen = def.gen;
+    if (gen) {
+      if (gen.fuel === 'wind') {
+        const p = state.parcels[b.parcel];
+        const wf = windFactor(p?.wind ?? 0.3, state.tick, state.weather.wind);
+        const speed = motion ? 0.002 + wf * 0.012 : 0;
+        ctx.strokeStyle = '#f4f6f8';
+        ctx.lineWidth = 1.8;
+        WIND_TOWERS.forEach(([u, v], i) => {
+          const [hx, hy] = P(u, v, WIND_HUB);
+          const a0 = now * speed + i * 1.3;
+          for (let k = 0; k < 3; k++) {
+            const a = a0 + (k * Math.PI * 2) / 3;
+            ctx.beginPath();
+            ctx.moveTo(hx, hy);
+            ctx.lineTo(hx + Math.cos(a) * 15, hy + Math.sin(a) * 15);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#c9d0d6';
+          ctx.beginPath();
+          ctx.arc(hx, hy, 2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (gen.fuel === 'solar') {
+        const p = state.parcels[b.parcel];
+        const sf = solarFactor(p?.solar ?? 0.5, state.tick, state.weather.cloud);
+        if (sf > 0.3 && motion) {
+          const k = (Math.sin(now / 700 + b.uid) + 1) / 2;
+          const [gx, gy] = P(0.5 + k * 2, 0.5 + k * 1.5, 8);
+          ctx.fillStyle = `rgba(255,255,255,${0.35 * sf})`;
+          ctx.beginPath();
+          ctx.ellipse(gx, gy, 10, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if ((gen.fuel === 'coal' || gen.fuel === 'gas' || gen.fuel === 'geothermal' || gen.fuel === 'nuclear') && eff > 0.05 && motion) {
+        const spots: [number, number, number][] =
+          b.type === 'coal' ? [[2.35, 2.2, 98], [1.75, 2.4, 80]] : b.type === 'gascc' ? [[2.2, 0.65, 68]] : b.type === 'gaspeaker' ? [[1.55, 0.7, 42]] : b.type === 'nuclear' ? [[3.0, 1.3, 100]] : b.type === 'geothermal' ? [[1.55, 0.55, 24], [1.55, 1.05, 24]] : [];
+        const steam = gen.fuel === 'nuclear' || gen.fuel === 'geothermal';
+        if (Math.random() < 0.25 * eff + 0.05) {
+          for (const [u, v, zz] of spots) {
+            const [sx, sy] = P(u, v, zz);
+            this.particles.push({ x: sx, y: sy, vx: 0.15 + Math.random() * 0.2, vy: -0.35 - Math.random() * 0.25, life: 0, max: 70, size: steam ? 5 : 3.5, color: steam ? '#ffffff' : gen.fuel === 'coal' ? '#55514b' : '#a9a9a9', grow: 0.09 });
+          }
+        }
+      }
+    }
+    if (def.hall && this.cam.zoom > 0.7) {
+      // blinking status lights along the hall
+      const n = def.w * 3;
+      for (let i = 0; i < n; i++) {
+        const on = eff > 0.05 && (hash2(b.uid, i, Math.floor(now / 400)) > 0.35 || !motion);
+        const [lx, ly] = P(0.4 + i * 0.3, def.h - 0.3, 9);
+        ctx.fillStyle = eff < 0.05 ? '#c0392b' : on ? '#7CFC9A' : '#1d5c34';
+        ctx.fillRect(lx, ly, 1.6, 1.6);
+      }
+    }
+    if (def.storage) {
+      const st = def.storage;
+      const soc = Math.max(0, Math.min(1, (b.soc ?? 0) / st.mwh));
+      const [bx, by] = P(def.w / 2, def.h / 2, 22);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(bx - 11, by - 3, 22, 6);
+      ctx.fillStyle = '#009E73';
+      ctx.fillRect(bx - 10, by - 2, 20 * soc, 4);
+    }
+    if (def.cooling && b.type === 'cool_evap' && eff > 0.05 && motion && Math.random() < 0.12) {
+      const [sx, sy] = P(0.55 + Math.round(Math.random()) * 0.9, 0.55 + Math.round(Math.random()) * 0.9, 20);
+      this.particles.push({ x: sx, y: sy, vx: 0.1, vy: -0.3, life: 0, max: 50, size: 3.5, color: '#ffffff', grow: 0.07 });
+    }
+    if (def.cat === 'mining' && eff > 0.05 && motion && Math.random() < 0.1) {
+      const [sx, sy] = P(1.6, 1.4, 4);
+      this.particles.push({ x: sx, y: sy, vx: 0.25, vy: -0.15, life: 0, max: 60, size: 4, color: '#b59f7a', grow: 0.08 });
+    }
+    // trouble badges (never colour alone: a glyph says what is wrong)
+    let glyph = '';
+    if (firm && b.firm === 0) {
+      if (def.hall && firm.dcTripped) glyph = 'HOT';
+      else if ((def.hall || def.process || def.quantum) && eff < 0.5) glyph = def.quantum && (b.cooldown ?? 0) > 0 ? 'COLD' : 'LOW';
+    }
+    if (glyph) {
+      const [ix, iy] = P(def.w / 2, def.h / 2, 40 + (motion ? Math.sin(now / 220) * 2 : 0));
+      this.badge(ix, iy, glyph, '#D55E00');
+    }
+  }
+
+  private badge(x: number, y: number, text: string, color: string): void {
+    const ctx = this.ctx;
+    ctx.font = '800 8px system-ui, sans-serif';
+    const w = Math.max(14, ctx.measureText(text).width + 8);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - 7, w, 13, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, x, y + 3);
+  }
+
+  private drawTruck(state: GameState, index: number): void {
+    const t = state.trucks[index];
+    if (!t) return;
+    const ctx = this.ctx;
+    const m = state.map;
+    const i0 = Math.min(t.path.length - 1, Math.floor(t.pos));
+    const i1 = Math.min(t.path.length - 1, i0 + 1);
+    const f = t.pos - i0;
+    const a = t.path[i0] as number;
+    const b = t.path[i1] as number;
+    const ax = a % m.w;
+    const ay = Math.floor(a / m.w);
+    const bx = b % m.w;
+    const by = Math.floor(b / m.w);
+    const x = ax + (bx - ax) * f;
+    const y = ay + (by - ay) * f;
+    // keep right: offset perpendicular to travel
+    const dx = bx - ax;
+    const dy = by - ay;
+    const [wx, wy] = tileToWorld(x + 0.5 + dy * 0.18, y + 0.5 - dx * 0.18);
+    const color = t.kind === 'crew' ? '#f4f4f4' : (state.firms[t.firm]?.color ?? '#ccc');
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(wx, wy + 2, 6, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = shade(color, 0.7);
+    ctx.fillRect(wx - 5, wy - 5, 10, 6);
+    ctx.fillStyle = color;
+    ctx.fillRect(wx - 5, wy - 7, 10, 5);
+    ctx.fillStyle = t.kind === 'fuel' ? '#3d3d3d' : t.kind === 'goods' ? '#8a6f4c' : '#dfe6ee';
+    ctx.fillRect(wx - 4, wy - 9, t.kind === 'crew' ? 5 : 8, 3);
+  }
+
+  private drawCursor(state: GameState): void {
+    const ctx = this.ctx;
+    if (this.roadPreview.length) {
+      for (const i of this.roadPreview) {
+        this.diamondPath(i % state.map.w, Math.floor(i / state.map.w));
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fill();
+      }
+    }
+    if (this.ghost) {
+      const def = bdef(this.ghost.type);
+      const g = this.ghost;
+      const sp = buildingSprite(g.type, def.w, def.h, state.firms[0]?.color ?? '#56B4E9');
+      const [wx, wy] = tileToWorld(g.x, g.y);
+      this.diamondPath(g.x, g.y, def.w, def.h);
+      ctx.fillStyle = g.ok ? 'rgba(60,220,120,0.38)' : 'rgba(213,94,0,0.45)';
+      ctx.fill();
+      ctx.strokeStyle = g.ok ? '#3cdc78' : '#D55E00';
+      ctx.lineWidth = 2;
+      if (!g.ok) ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = g.ok ? 0.75 : 0.4;
+      ctx.drawImage(sp.canvas, wx + sp.ox, wy + sp.oy, sp.w, sp.h);
+      ctx.globalAlpha = 1;
+    } else if (this.hover) {
+      this.diamondPath(this.hover.x, this.hover.y);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  private drawEffects(_state: GameState): void {
+    const ctx = this.ctx;
+    const keep: Particle[] = [];
+    for (const p of this.particles) {
+      p.life += 1;
+      if (p.life >= p.max) continue;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.size += p.grow;
+      if (p.grow === 0) p.vy += 0.06;
+      const a = 1 - p.life / p.max;
+      ctx.globalAlpha = a * (p.grow > 0 ? 0.55 : 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      keep.push(p);
+    }
+    ctx.globalAlpha = 1;
+    this.particles = keep.length > 900 ? keep.slice(-900) : keep;
+    const keepF: Floater[] = [];
+    for (const f of this.floaters) {
+      f.life += 1;
+      if (f.life > 90) continue;
+      const a = Math.min(1, (90 - f.life) / 30);
+      ctx.globalAlpha = a;
+      ctx.font = '800 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+      ctx.strokeText(f.text, f.x, f.y - f.life * 0.5);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y - f.life * 0.5);
+      keepF.push(f);
+    }
+    ctx.globalAlpha = 1;
+    this.floaters = keepF;
+    this.pops = this.pops.filter((p) => ++p.t < 16);
+  }
+
+  /** Parcel under a tile, for hit-testing from the UI. */
+  parcelAt(x: number, y: number): Parcel | undefined {
+    const s = this.getState();
+    if (x < 0 || y < 0 || x >= s.map.w || y >= s.map.h) return undefined;
+    const pid = s.map.parcel[y * s.map.w + x] as number;
+    return pid >= 0 ? s.parcels[pid] : undefined;
+  }
+}
+
+function rgbaRamp(t: number, alpha: number): string {
+  return ramp(t).replace('rgb(', 'rgba(').replace(')', `,${alpha})`);
+}
+
+export { FUEL_COLOR, TW };

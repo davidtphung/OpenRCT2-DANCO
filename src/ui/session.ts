@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Wires the platform layer (login, saves, sync, profile, leaderboard) to the
+// game. One instance per page load. With no keys configured everything runs in
+// dev mode against local storage.
+
+import {
+  createAuth,
+  createDevCloudStore,
+  createEmailService,
+  createIndexedDbStore,
+  createLeaderboard,
+  createProfileStore,
+  createSaveManager,
+  createSupabaseCloudStore,
+  createSyncEngine,
+  readEnv,
+  type AuthUser,
+  type SaveEnvelope,
+  type SaveMeta,
+} from '../platform';
+import { dateLabel, dayOf, loadState, saveState, scenario, type GameState, type MarketBaseline, region } from '../sim';
+import { fetchSnapshot, fixedSnapshot, seededSnapshot, snapshotBadge, seasonalFactors } from '../market/client';
+import { badgeOf, type MarketSnapshot } from '../market/types';
+
+export const env = readEnv();
+export const auth = createAuth({ env });
+const local = createIndexedDbStore();
+export const saves = createSaveManager({ local });
+const cloud = env.authMode === 'supabase' ? createSupabaseCloudStore(env) : createDevCloudStore();
+export const sync = createSyncEngine({ local, cloud });
+export const profiles = createProfileStore({ env });
+export const emails = createEmailService({ env });
+export const leaderboard = createLeaderboard({ env });
+
+export function metaOf(state: GameState): SaveMeta {
+  const firm = state.firms[0]!;
+  return {
+    title: `${firm.name} in ${region(state.cfg.regionId).name}`,
+    regionId: state.cfg.regionId,
+    scenarioId: state.cfg.scenarioId,
+    mode: state.cfg.baseline.mode,
+    gameDay: dayOf(state.tick),
+    dateLabel: dateLabel(state.tick),
+    cash: Math.round(firm.cash),
+    vp: firm.vp.total,
+    seed: String(state.cfg.seed),
+  };
+}
+
+export async function saveGame(user: AuthUser, state: GameState, kind: 'auto' | 'manual', name?: string, id?: string): Promise<SaveEnvelope> {
+  const meta = metaOf(state);
+  const payload = saveState(state);
+  if (kind === 'auto') return saves.autosave({ userId: user.id, meta, state: payload });
+  return saves.save({ userId: user.id, id, kind, name: name ?? `${scenario(state.cfg.scenarioId).name}, ${meta.dateLabel}`, meta, state: payload });
+}
+
+export async function loadGame(id: string): Promise<GameState> {
+  const envlp = await saves.load(id);
+  return loadState(envlp.state);
+}
+
+/** The last live snapshot fetched this session, per region, for the rate card's trends. */
+export const snapshots = new Map<string, MarketSnapshot>();
+
+/** Fetch the market snapshot for a region (live if the backend has keys, else seeded) and freeze it into a baseline. */
+export async function baselineFor(regionId: string, mode: 'real' | 'fixed'): Promise<{ baseline: MarketBaseline; snapshot: MarketSnapshot }> {
+  let snapshot: MarketSnapshot;
+  if (mode === 'fixed') snapshot = fixedSnapshot(regionId);
+  else {
+    try {
+      snapshot = await fetchSnapshot(regionId);
+    } catch {
+      snapshot = seededSnapshot(regionId);
+    }
+  }
+  snapshots.set(regionId, snapshot);
+  const commodities: Record<string, number> = {};
+  const seasonal: Record<string, number[]> = {};
+  const provenance: MarketBaseline['provenance'] = {};
+  for (const [sym, dp] of Object.entries(snapshot.commodities)) {
+    commodities[sym] = dp.value;
+    provenance[sym] = { source: dp.source, asOf: dp.asOf, badge: badgeOf(dp) };
+    const hist = snapshot.history[sym];
+    // Real history, where we have it, shapes the seasonal curve replayed on game time.
+    if (hist && hist.isLive && hist.value.length >= 300) seasonal[sym] = seasonalFactors(hist.value);
+  }
+  provenance.wholesale = { source: snapshot.wholesale.source, asOf: snapshot.wholesale.asOf, badge: badgeOf(snapshot.wholesale) };
+  provenance.retailIndustrial = { source: snapshot.retailIndustrial.source, asOf: snapshot.retailIndustrial.asOf, badge: badgeOf(snapshot.retailIndustrial) };
+  provenance.retailCommercial = { source: snapshot.retailCommercial.source, asOf: snapshot.retailCommercial.asOf, badge: badgeOf(snapshot.retailCommercial) };
+  provenance.overall = { source: mode === 'fixed' ? 'Fixed scenario snapshot' : 'Market backend', asOf: snapshot.fetchedAt, badge: snapshotBadge(snapshot) };
+  return {
+    snapshot,
+    baseline: {
+      mode,
+      fetchedAt: snapshot.fetchedAt,
+      wholesaleUsdMWh: snapshot.wholesale.value,
+      retailIndustrialCents: snapshot.retailIndustrial.value,
+      retailCommercialCents: snapshot.retailCommercial.value,
+      commodities,
+      seasonal,
+      provenance,
+    },
+  };
+}
