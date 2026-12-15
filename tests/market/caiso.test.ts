@@ -90,10 +90,8 @@ describe('CaisoProvider', () => {
 
   it('declines regions outside CAISO and non-wholesale requests, without calling fetch', async () => {
     const { caiso, calls } = provider(() => zipResponse());
-    for (const id of ['texas', 'nova', 'arizona']) {
-      await expect(caiso.getWholesalePrice(testRegion(id))).rejects.toMatchObject({ name: 'ProviderUnavailable', reason: 'unsupported' });
-      await expect(caiso.getHistory({ kind: 'wholesale', id, days: 1 })).rejects.toMatchObject({ reason: 'unsupported' });
-    }
+    for (const id of ['texas', 'nova']) await expect(caiso.getWholesalePrice(testRegion(id))).rejects.toMatchObject({ name: 'ProviderUnavailable', reason: 'unsupported' });
+    for (const id of ['texas', 'nova', 'arizona']) await expect(caiso.getHistory({ kind: 'wholesale', id, days: 1 })).rejects.toMatchObject({ reason: 'unsupported' });
     await expect(caiso.getRetailRate(california, 'industrial')).rejects.toMatchObject({ reason: 'unsupported' });
     await expect(caiso.getCommodity('gas')).rejects.toMatchObject({ reason: 'unsupported' });
     await expect(caiso.getHistory({ kind: 'commodity', id: 'gas', days: 1 })).rejects.toMatchObject({ reason: 'unsupported' });
@@ -133,5 +131,32 @@ describe('CaisoProvider', () => {
     now += DAY;
     await caiso.getWholesalePrice(california);
     expect(fake.calls.map((c) => c.url.searchParams.get('startdatetime'))).toEqual(['20261215T07:00-0000', '20261216T07:00-0000']);
+  });
+});
+
+describe('CaisoProvider: Western EIM real-time prices', () => {
+  // Real OASIS PRC_RTPD_LMP download for the Arizona Public Service load point, 2026-12-15.
+  const RT = readFileSync(path.join(process.cwd(), 'tests', 'market', 'fixtures', 'caiso-prc-rtpd-lmp.ELAP_AZPS.csv'), 'utf8');
+  const arizona = testRegion('arizona');
+
+  it('reads the latest 15-minute price for a region outside CAISO', async () => {
+    expect(arizona.rtNode).toBe('ELAP_AZPS-APND');
+    const now = Date.parse('2026-12-15T12:05:00Z');
+    const { caiso, calls } = provider(() => zipResponse(RT, '20261214_20261215_PRC_RTPD_LMP_RTPD_20261215_10_48_25_v3.csv'), now);
+    const p = await caiso.getWholesalePrice(arizona);
+    const q = Object.fromEntries(calls[0]!.url.searchParams);
+    expect(q.queryname).toBe('PRC_RTPD_LMP');
+    expect(q.market_run_id).toBe('RTPD');
+    expect(q.node).toBe('ELAP_AZPS-APND');
+    expect(p.isLive).toBe(true);
+    expect(p.value).toBeGreaterThan(-200);
+    expect(p.value).toBeLessThan(2000);
+    expect(Date.parse(p.asOf)).toBeLessThanOrEqual(now);
+    expect(p.source).toMatch(/Western EIM/);
+  });
+
+  it('declines regions with neither CAISO nor a real-time node', async () => {
+    const { caiso } = provider(() => zipResponse());
+    await expect(caiso.getWholesalePrice(testRegion('nova'))).rejects.toThrow();
   });
 });

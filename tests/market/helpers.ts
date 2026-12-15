@@ -24,7 +24,7 @@ export const TEST_SEED: SeedData = parseSeedData(
       { id: 'texas', name: 'Texas (ERCOT)', state: 'TX', utility: 'Oncor', iso: 'ERCOT', isoZone: 'HB_NORTH', hubLabel: 'ERCOT North Hub', balancingAuthority: 'ERCO', market, gridMix: mix },
       { id: 'nova', name: 'Northern Virginia', state: 'VA', utility: 'Dominion', iso: 'PJM', isoZone: 'DOM', hubLabel: 'PJM Dominion zone', balancingAuthority: 'PJM', market: { ...market, wholesaleUsdMWh: 42, capacityMarket: true }, gridMix: mix },
       { id: 'california', name: 'California', state: 'CA', utility: 'PG&E', iso: 'CAISO', isoZone: 'TH_NP15_GEN-APND', hubLabel: 'CAISO NP15 hub', balancingAuthority: 'CISO', market: { ...market, wholesaleUsdMWh: 52 }, gridMix: mix },
-      { id: 'arizona', name: 'Arizona', state: 'AZ', utility: 'APS / SRP', iso: 'NONE', isoZone: 'PALOVERDE', hubLabel: 'Palo Verde hub (proxy, simulated)', balancingAuthority: 'AZPS', market: { ...market, wholesaleUsdMWh: 46 }, gridMix: mix },
+      { id: 'arizona', name: 'Arizona', state: 'AZ', utility: 'APS / SRP', iso: 'NONE', isoZone: 'PALOVERDE', hubLabel: 'Palo Verde hub (proxy, simulated)', balancingAuthority: 'AZPS', caisoRtNode: 'ELAP_AZPS-APND', market: { ...market, wholesaleUsdMWh: 46 }, gridMix: mix },
     ],
   },
   {

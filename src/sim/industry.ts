@@ -263,6 +263,22 @@ export function dailyIndustry(state: GameState, env: Env): void {
       firm.ledger.carbon += consume(state, firm, 'carbon', tons, 1);
     }
 
+    // direct air capture: CO2 pulled out of the air and stored, sold as removal credits
+    let captured = 0;
+    let premium = 0;
+    for (const b of d.procs) {
+      const def = bdef(b.type);
+      if (!def.capture) continue;
+      captured += def.capture * Math.max(0, b.eff);
+      premium += def.capture * Math.max(0, b.eff) * (def.removalPremium ?? 0);
+    }
+    if (captured > 0) {
+      state.footprint.stock = Math.max(0, state.footprint.stock - captured);
+      firm.stats.emissionsT = Math.max(0, firm.stats.emissionsT - captured);
+      firm.cash += premium;
+      firm.ledger.goods += premium;
+    }
+
     // sell produced goods above the keep level
     const produced = new Set<string>();
     for (const b of d.procs) {

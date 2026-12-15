@@ -14,11 +14,11 @@ export { canBuild, buildCost, permitDaysFor, drillOdds, buildingAt, minBid, parc
 export { netWorth, ledgerRevenue, ledgerExpenses, inventoryValue, REVENUE_KEYS, EXPENSE_KEYS } from './economy';
 export { spreadFor, ppaQuote, fmtQty, footprintFactor } from './market';
 export { goodPrice, goodsValue, evaluateOffer, describe as describeGoods, canSellPower } from './trade';
-export { opinionParts, type OpinionParts } from './community';
+export { opinionParts, waterDeal, waterDealPrice, type OpinionParts } from './community';
 export { computeVp, objectiveStatus, buildReport, avgReliability, outputScore, firmMW, type Report, type PlantReport, type ObjectiveStatus } from './victory';
 export { CLASS_ORDER, makeEnv } from './grid';
 export { leaseRate } from './industry';
-export { dateLabel, clockLabel, dayOf, hourOf, yearOf, monthOf, seasonOf, outdoorTemp, solarFactor, windFactor, combineFx } from './weather';
+export { dateLabel, clockLabel, dayOf, hourOf, yearOf, monthOf, seasonOf, outdoorTemp, solarFactor, windFactor, combineFx, fmtTemp, fmtTempDelta } from './weather';
 export { MAP_SIZE, PARCEL_SIZE, PARCEL_PITCH, TOKEN_PIPS } from './mapgen';
 export { hash2, hashString } from './rng';
 export { isRoadTile } from './agents';

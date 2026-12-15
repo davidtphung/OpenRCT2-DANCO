@@ -101,6 +101,8 @@ export interface OpinionParts {
   blackouts: number;
   nuclear: number;
   footprint: number;
+  water: number;
+  services: number;
   target: number;
 }
 
@@ -131,13 +133,16 @@ export function opinionParts(state: GameState, firmId: number): OpinionParts {
     jobs: Math.min(12, d.workers / 60),
     community: Math.min(22, firm.communitySpend * 1.5 + d.parks * 0.6),
     clean: totalMW > 0 ? 6 * (d.cleanMW / totalMW) : 0,
-    pollution: -Math.min(40, exposure * 5),
+    pollution: -Math.min(40, exposure * 5) * (1 - d.pollutionCut),
     blackouts: -Math.min(28, state.grid.townOutageHours * 0.8 * Math.min(1, 0.25 + firm.live.importMW / Math.max(50, state.grid.demandMW * 0.25))),
     nuclear: nuclear ? -Math.max(0, 14 * (1 - reg.nuclearClimate) - d.fx.nuclearTrust) : 0,
     footprint: state.footprint.value > BAL.footprint.elevated ? -(state.footprint.value - BAL.footprint.elevated) * 0.5 * (0.3 + share) : 0,
+    water: waterDealOpinion(state, firmId),
+    // Diminishing returns: the first services matter most; a full set of all six adds a bonus.
+    services: Math.min(18, d.civic * 0.9 + (d.services.length >= 6 ? 3 : 0)),
     target: 0,
   };
-  parts.target = Math.max(0, Math.min(100, parts.base + parts.jobs + parts.community + parts.clean + parts.pollution + parts.blackouts + parts.nuclear + parts.footprint));
+  parts.target = Math.max(0, Math.min(100, parts.base + parts.jobs + parts.community + parts.clean + parts.pollution + parts.blackouts + parts.nuclear + parts.footprint + parts.water + parts.services));
   return parts;
 }
 
@@ -163,4 +168,78 @@ export function doCommunity(state: GameState, firmId: number, amount: number): C
   firm.ledger.community += amount;
   firm.communitySpend += amount / 1e6;
   return { ok: true, msg: `Funded $${(amount / 1e6).toFixed(1)}M of community projects.` };
+}
+
+
+// ---------------------------------------------------------------- town water deal
+// A firm with desalination plants can contract to supply the town with fresh water: a fixed daily
+// volume at a fixed price for a term. Delivering it earns revenue and goodwill; falling short costs both.
+
+/** The price the town pays, $/acre-foot: municipal desalinated water sells well above the water-rights index. */
+export function waterDealPrice(state: GameState): number {
+  return Math.round(Math.max(1500, (state.market.prices['water'] ?? 480) * 3.2));
+}
+
+export function waterDeal(state: GameState, firmId: number): { qty: number; price: number; untilDay: number; short: number } | null {
+  const qty = state.flags[`water:${firmId}:qty`] ?? 0;
+  if (qty <= 0) return null;
+  return { qty, price: state.flags[`water:${firmId}:price`] ?? 0, untilDay: state.flags[`water:${firmId}:until`] ?? 0, short: state.flags[`water:${firmId}:short`] ?? 0 };
+}
+
+function waterDealOpinion(state: GameState, firmId: number): number {
+  const deal = waterDeal(state, firmId);
+  if (!deal) return 0;
+  return deal.short > 0.1 ? -Math.min(10, deal.short * 12) : Math.min(10, 3 + deal.qty / 12);
+}
+
+export function doWaterDeal(state: GameState, firmId: number, qtyDay: number, months: number): CmdResult {
+  const firm = state.firms[firmId];
+  if (!firm) return { ok: false, msg: 'Unknown firm.' };
+  const d = derived(state)[firmId]!;
+  const day = Math.floor(state.tick / 24);
+  if (qtyDay <= 0) {
+    const had = waterDeal(state, firmId);
+    if (!had) return { ok: false, msg: 'You have no water deal with the town.' };
+    for (const k of ['qty', 'price', 'until', 'short']) delete state.flags[`water:${firmId}:${k}`];
+    firm.opinion = Math.max(0, firm.opinion - 8);
+    return { ok: true, msg: 'Water deal ended early. The town is not pleased.' };
+  }
+  if (d.desalAF <= 0) return { ok: false, msg: 'Build a desalination plant first: the deal is for water you make.' };
+  if (qtyDay > d.desalAF) return { ok: false, msg: `Your desalination plants make ${d.desalAF} acre-feet a day; offer that or less.` };
+  if (months < 12 || months > 240) return { ok: false, msg: 'Choose a term of 1 to 20 years.' };
+  state.flags[`water:${firmId}:qty`] = qtyDay;
+  state.flags[`water:${firmId}:price`] = waterDealPrice(state);
+  state.flags[`water:${firmId}:until`] = day + months * 30;
+  state.flags[`water:${firmId}:short`] = 0;
+  logEvent(state, 'good', `${firm.name} signed a water supply deal with the town: ${qtyDay} acre-feet a day at $${waterDealPrice(state).toLocaleString('en-US')}/acre-foot for ${Math.round(months / 12)} years.`, { firm: firmId });
+  return { ok: true, msg: `Deal signed: ${qtyDay} acre-feet a day to the town at $${waterDealPrice(state).toLocaleString('en-US')}/acre-foot.` };
+}
+
+/** Deliver contracted water each day: paid for what arrives, judged on what was promised. */
+export function stepWaterDealsDaily(state: GameState): void {
+  const day = Math.floor(state.tick / 24);
+  const all = derived(state);
+  for (const firm of state.firms) {
+    const deal = waterDeal(state, firm.id);
+    if (!deal) continue;
+    if (day >= deal.untilDay) {
+      for (const k of ['qty', 'price', 'until', 'short']) delete state.flags[`water:${firm.id}:${k}`];
+      logEvent(state, 'event', `${firm.name}'s water deal with the town has ended. Sign a new one in the Town window.`, { firm: firm.id });
+      continue;
+    }
+    const d = all[firm.id]!;
+    let made = 0;
+    for (const b of d.procs) {
+      const def = bdef(b.type);
+      if (def.desal) made += def.desal * Math.max(0, Math.min(1, b.eff));
+    }
+    const delivered = Math.min(deal.qty, made);
+    const pay = delivered * deal.price;
+    firm.cash += pay;
+    firm.ledger.goods += pay;
+    const short = deal.qty > 0 ? 1 - delivered / deal.qty : 0;
+    const prev = deal.short;
+    state.flags[`water:${firm.id}:short`] = prev * 0.8 + short * 0.2;
+    if (short > 0.25 && prev <= 0.1 && firm.isPlayer) logEvent(state, 'bad', 'You are falling short on the water you promised the town. Keep your desalination plants powered.', { firm: firm.id });
+  }
 }

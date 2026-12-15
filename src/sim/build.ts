@@ -618,3 +618,19 @@ export function doInterconnect(state: GameState, firmId: number, parcelId: numbe
   parcel.queueReadyDay = dayOf(state.tick) + q.days;
   return { ok: true, msg: `Interconnection request filed: +${mw} MW in about ${q.days} days.`, cost: q.cost };
 }
+
+/** Pay crews overtime to finish a damaged building's repairs today: about 1.5% of its price per day saved. */
+export function doRush(state: GameState, firmId: number, uid: number): CmdResult {
+  const firm = state.firms[firmId];
+  const b = state.buildings.find((x) => x.uid === uid);
+  if (!firm || !b || b.firm !== firmId) return fail('That is not your building.');
+  if (b.state !== BState.Broken) return fail('Nothing to repair.');
+  const cost = Math.round(Math.max(250_000, bdef(b.type).capex * 0.015 * Math.ceil(b.days)) / 10_000) * 10_000;
+  if (firm.cash < cost) return fail(`Rushing the repairs costs $${(cost / 1e6).toFixed(2)}M; you do not have the cash.`);
+  firm.cash -= cost;
+  firm.ledger.capex += cost;
+  b.state = BState.On;
+  b.days = 0;
+  touch(state);
+  return { ok: true, msg: `${bdef(b.type).name} repaired and back online ($${(cost / 1e6).toFixed(2)}M).` };
+}

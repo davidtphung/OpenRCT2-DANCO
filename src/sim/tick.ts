@@ -7,7 +7,7 @@ import { spawnDailyTraffic, stepTrucks } from './agents';
 import { stepTownDaily } from './town';
 import { stepAiDaily } from './ai';
 import { resolveAuctions, stepConstruction } from './build';
-import { stepFootprintDaily, stepOpinionDaily, stepOverlaysDaily } from './community';
+import { stepFootprintDaily, stepOpinionDaily, stepOverlaysDaily, stepWaterDealsDaily } from './community';
 import { dailyFinance, monthlyFinance } from './economy';
 import { stepEventsDaily } from './events';
 import { makeEnv, stepGrid, utilityPlanning } from './grid';
@@ -50,6 +50,7 @@ export function stepTick(state: GameState): void {
     stepTradeDaily(state);
     stepFootprintDaily(state);
     stepOverlaysDaily(state);
+    stepWaterDealsDaily(state);
     stepOpinionDaily(state);
     stepTownDaily(state);
     dailyFinance(state);

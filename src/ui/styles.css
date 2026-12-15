@@ -314,3 +314,78 @@ button.chip:hover { border-color: var(--accent); }
 .ask-q { font-weight: 700; }
 .ask-a { margin: 4px 0; line-height: 1.45; }
 .side .panel { max-height: calc(100vh - 140px); }
+
+/* Master mute: make the muted state obvious. */
+.btn.muted-on { background: #fdecec; border-color: #e7a3a3; }
+
+/* Timelapse recorder */
+.btn.rec-on { background: #d93535; border-color: #b42020; color: #fff; }
+.timelapse { width: min(560px, 94vw); }
+.timelapse .field { display: flex; flex-direction: column; gap: 3px; margin: 8px 0; }
+.timelapse .field select { width: 100%; }
+.tl-preview { width: 100%; aspect-ratio: 16 / 9; background: #e9eef3; border-radius: 8px; display: block; }
+.save-chip .v { font-size: 1em; }
+
+/* "Begin here" tutorial card on the main menu */
+.begin-here { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; margin-top: 10px; padding: 16px 18px; border-radius: 16px; border: 1px solid #c9d4f3; background: linear-gradient(135deg, #f4f7ff, #e8eefc); color: var(--ink); cursor: pointer; font: inherit; box-shadow: var(--shadow); transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.begin-here:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(42, 73, 184, 0.16); }
+.begin-here b { font-size: 1.15em; }
+.begin-here .begin-k { font-size: 0.78em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.begin-here .begin-go { color: var(--accent); font-weight: 700; margin-top: 2px; }
+.begin-here.first { border: 2px solid var(--accent); background: linear-gradient(135deg, #eef2ff, #dde6ff); }
+
+/* Coach: the guided first build */
+.coach { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); width: min(500px, calc(100vw - 180px)); z-index: 30; background: rgba(255, 255, 255, 0.97); border: 1px solid #c9d4f3; border-left: 4px solid var(--accent); border-radius: 14px; padding: 12px 14px; box-shadow: 0 12px 32px rgba(13, 26, 43, 0.18); }
+.coach h3 { margin: 2px 0 4px; }
+.coach p { margin: 4px 0 8px; line-height: 1.45; }
+.coach .coach-k { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.75em; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); }
+.coach-dots { display: inline-flex; gap: 4px; }
+.coach-dots i { width: 7px; height: 7px; border-radius: 50%; background: #d5dbe6; }
+.coach-dots i.on { background: var(--accent); opacity: 0.45; }
+.coach-dots i.cur { background: var(--accent); }
+.coach .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+.coach.done { border-left-color: #1f9d55; }
+.coach-target { position: relative; z-index: 31; outline: 3px solid #2a49b8 !important; outline-offset: 2px; border-radius: 10px; animation: coach-glow 1.6s ease-in-out infinite; }
+.coach-pulse { animation: coach-glow 0.5s ease-in-out 3; }
+@keyframes coach-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(42, 73, 184, 0.45); } 50% { box-shadow: 0 0 0 8px rgba(42, 73, 184, 0); } }
+@media (max-width: 720px), (max-height: 500px) {
+  .coach { top: auto; bottom: calc(68px + env(safe-area-inset-bottom)); width: calc(100vw - 12px); max-height: 46vh; overflow: auto; padding: 10px 12px; }
+}
+@media (max-height: 500px) {
+  .coach { bottom: 6px; left: calc(72px + env(safe-area-inset-left)); transform: none; width: min(440px, 58vw); }
+}
+
+/* Publisher credit, bottom right on every screen after sign-in */
+.credit { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 11; font-size: 0.74em; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(6px); border: 1px solid rgba(0, 47, 167, 0.18); color: var(--ink-2); }
+.credit .nlt143 { color: #002fa7; font-weight: 800; letter-spacing: 0.04em; }
+.credit a { color: #002fa7; font-weight: 600; text-decoration: none; }
+.credit a:hover { text-decoration: underline; }
+@media (max-width: 720px) { .credit.in-game { bottom: calc(70px + env(safe-area-inset-bottom)); font-size: 0.66em; } }
+@media print { .credit { display: none; } }
+.ask-a.orders ol, .ask-a.orders ul { margin: 4px 0 6px 18px; padding: 0; }
+.ask-a.orders ul.results { list-style: none; margin-left: 0; }
+
+/* Soundtrack popover: compact, solid, with the track list scrolling under a fixed header */
+.playlist { display: flex; flex-direction: column; max-height: min(400px, calc(100vh - 150px)); background: #fff; box-shadow: 0 14px 36px rgba(13, 26, 43, 0.22); overscroll-behavior: contain; }
+.playlist h3, .playlist .music-vol { flex: none; }
+.playlist ol { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 6px -4px 0; padding: 0 4px 2px; scrollbar-width: thin; border-top: 1px solid var(--line); padding-top: 6px; }
+.playlist .track { padding: 0.28em 0.5em; font-size: 0.94em; }
+.playlist .pl-count { font-size: 0.78em; color: var(--ink-3); font-weight: 600; margin-left: 6px; }
+@media (max-width: 720px), (max-height: 500px) {
+  .playlist { max-height: min(56vh, 420px); overflow: hidden; }
+}
+
+/* Windows never run off the bottom of the screen: the body shrinks and scrolls to its last line. */
+.win .body { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
+.win .body::after { content: ''; display: block; height: 4px; }
+@media (max-width: 720px), (max-height: 500px) {
+  .win { max-height: none !important; }
+}
+/* Side panels share the column and each scrolls inside it instead of running off the screen. */
+.side { overflow: hidden; }
+.side > .panel { flex: 0 1 auto; min-height: 0; }
+
+/* Town services checklist */
+.services-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 10px; margin: 6px 0; }
+.svc { color: var(--ink-3); font-weight: 600; }
+.svc.on { color: #1f7a4d; }

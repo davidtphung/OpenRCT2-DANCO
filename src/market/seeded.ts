@@ -105,6 +105,7 @@ function parseRegion(x: unknown, index: number): RegionSeed {
     iso: parseIso(x['iso']),
     isoZone: asString(x['isoZone']) ?? '',
     balancingAuthority: asString(x['balancingAuthority']) ?? '',
+    rtNode: asString(x['caisoRtNode']) ?? undefined,
     name: asString(x['name']) ?? id,
     utility: asString(x['utility']) ?? '',
     hubLabel: asString(x['hubLabel']) ?? '',

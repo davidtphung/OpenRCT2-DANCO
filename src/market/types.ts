@@ -35,6 +35,8 @@ export interface RegionRef {
   iso: 'PJM' | 'ERCOT' | 'CAISO' | 'NONE';
   isoZone: string;
   balancingAuthority: string;
+  /** CAISO real-time (Western Energy Imbalance Market) price node for regions outside CAISO itself. */
+  rtNode?: string;
 }
 
 export interface HistoryRequest {

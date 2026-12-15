@@ -5,11 +5,26 @@
 export type Sfx = 'place' | 'error' | 'cash' | 'alert' | 'roll' | 'click' | 'complete' | 'demolish' | 'good';
 
 let ctx: AudioContext | null = null;
-let muted = false;
+// The speaker button is a master mute: it silences music and sound effects together, and is remembered.
+let muted = (() => {
+  try {
+    return localStorage.getItem('plt.muted') === '1';
+  } catch {
+    return false;
+  }
+})();
 let volume = 0.5;
 
 export function setMuted(m: boolean): void {
   muted = m;
+  try {
+    localStorage.setItem('plt.muted', m ? '1' : '0');
+  } catch {
+    // not remembered
+  }
+  if (player) player.muted = m;
+  if (musicGain && ctx) musicGain.gain.setTargetAtTime(synthLevel(), ctx.currentTime, 0.05);
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('plt-track'));
 }
 
 export function isMuted(): boolean {
@@ -147,33 +162,39 @@ function scheduleBar(ac: AudioContext, out: GainNode, when: number, bar: number)
 }
 
 /**
- * The soundtrack (public/music): twenty original tracks, studio-mastered to -14 LUFS with mono bass:
+ * The soundtrack (public/music): original tracks, studio-mastered to -14 LUFS with mono bass:
  * high-energy analog-synth electronica, grand ambient, urban grooves, world fusion, city jazz and beat rock.
  * The synth loop below is the fallback.
  */
-export const TRACKS = [
-  // Curated like a late-2000s city-sim soundtrack: a strong opener, then grooves, grand ambient
+/** bpm and beat (first-beat offset, seconds) are measured from the audio; the timelapse cuts on them. */
+export const TRACKS: { file: string; title: string; bpm: number; beat: number }[] = [
+  // Curated like a late-2000s city-sim soundtrack: a strong opener, then grooves, long grand ambient
   // breathers and high-energy peaks in turn.
-  { file: 'powered-land-grid-online.mp3', title: 'Powered Land: Grid Online (Theme)' },
-  { file: 'megacity-pulse.mp3', title: 'Megacity Pulse' },
-  { file: 'zoning-commission.mp3', title: 'Zoning Commission' },
-  { file: 'land-takes-form.mp3', title: 'Land Takes Form' },
-  { file: 'full-output.mp3', title: 'Full Output' },
-  { file: 'analog-overdrive.mp3', title: 'Analog Overdrive' },
-  { file: 'before-the-city.mp3', title: 'Before the City' },
-  { file: 'city-architect.mp3', title: 'City Architect' },
-  { file: 'skyline-at-golden-hour.mp3', title: 'Skyline at Golden Hour' },
-  { file: 'night-shift-at-the-grid.mp3', title: 'Night Shift at the Grid' },
-  { file: 'drift-above-the-grid.mp3', title: 'Drift Above the Grid' },
-  { file: 'monsoon-grid.mp3', title: 'Monsoon Grid' },
-  { file: 'power-up-the-grid.mp3', title: 'Power Up the Grid' },
-  { file: 'gridline-nights.mp3', title: 'Gridline Nights' },
-  { file: 'gigawatt-sunrise.mp3', title: 'Gigawatt Sunrise' },
-  { file: 'downtown-after-dark.mp3', title: 'Downtown After Dark' },
-  { file: 'data-center-night-run.mp3', title: 'Data Center Night Run' },
-  { file: 'steel-and-current.mp3', title: 'Steel and Current' },
-  { file: 'control-room-overdrive.mp3', title: 'Control Room Overdrive' },
-  { file: 'city-lights-substation-glow.mp3', title: 'City Lights, Substation Glow' },
+  { file: 'powered-land-grid-online.mp3', title: 'Powered Land: Grid Online (Theme)', bpm: 83.35, beat: 0.077 },
+  { file: 'megacity-pulse.mp3', title: 'Megacity Pulse', bpm: 129.2, beat: 0.04 },
+  { file: 'zoning-commission.mp3', title: 'Zoning Commission', bpm: 103.36, beat: 0.537 },
+  { file: 'land-takes-form.mp3', title: 'Land Takes Form', bpm: 136.0, beat: 0.043 },
+  { file: 'full-output.mp3', title: 'Full Output', bpm: 83.35, beat: 0.463 },
+  { file: 'analog-overdrive.mp3', title: 'Analog Overdrive', bpm: 129.2, beat: 0.38 },
+  { file: 'drift-above-the-grid.mp3', title: 'Drift Above the Grid', bpm: 95.7, beat: 0.169 },
+  { file: 'city-architect.mp3', title: 'City Architect', bpm: 112.35, beat: 0.221 },
+  { file: 'tidewater-dawn.mp3', title: 'Tidewater Dawn', bpm: 117.45, beat: 0.246 },
+  { file: 'skyline-at-golden-hour.mp3', title: 'Skyline at Golden Hour', bpm: 103.36, beat: 0.393 },
+  { file: 'monsoon-grid.mp3', title: 'Monsoon Grid', bpm: 123.05, beat: 0.448 },
+  { file: 'power-up-the-grid.mp3', title: 'Power Up the Grid', bpm: 117.45, beat: 0.367 },
+  { file: 'night-shift-at-the-grid.mp3', title: 'Night Shift at the Grid', bpm: 89.1, beat: 0.499 },
+  { file: 'gridline-nights.mp3', title: 'Gridline Nights', bpm: 95.7, beat: 0.248 },
+  { file: 'gigawatt-sunrise.mp3', title: 'Gigawatt Sunrise', bpm: 129.2, beat: 0.272 },
+  { file: 'the-long-horizon.mp3', title: 'The Long Horizon', bpm: 136.0, beat: 0.432 },
+  { file: 'downtown-after-dark.mp3', title: 'Downtown After Dark', bpm: 92.29, beat: 0.431 },
+  { file: 'data-center-night-run.mp3', title: 'Data Center Night Run', bpm: 123.05, beat: 0.332 },
+  { file: 'continent-at-rest.mp3', title: 'Continent at Rest', bpm: 143.55, beat: 0.225 },
+  { file: 'steel-and-current.mp3', title: 'Steel and Current', bpm: 117.45, beat: 0.495 },
+  { file: 'glass-canyons.mp3', title: 'Glass Canyons', bpm: 143.55, beat: 0.345 },
+  { file: 'control-room-overdrive.mp3', title: 'Control Room Overdrive', bpm: 123.05, beat: 0.415 },
+  { file: 'before-the-city.mp3', title: 'Before the City', bpm: 161.5, beat: 0.028 },
+  { file: 'first-light-on-the-grid.mp3', title: 'First Light on the Grid', bpm: 143.55, beat: 0.283 },
+  { file: 'city-lights-substation-glow.mp3', title: 'City Lights, Substation Glow', bpm: 89.1, beat: 0.179 },
 ];
 let player: HTMLAudioElement | null = null;
 let trackIdx = 0;
@@ -207,7 +228,11 @@ export function setMusicVolume(v: number): void {
     // not remembered
   }
   if (player) player.volume = MUSIC_MAX * musicVol;
-  if (musicGain && ctx) musicGain.gain.setTargetAtTime(1.8 * musicVol, ctx.currentTime, 0.05);
+  if (musicGain && ctx) musicGain.gain.setTargetAtTime(synthLevel(), ctx.currentTime, 0.05);
+}
+
+function synthLevel(): number {
+  return muted ? 0.0001 : 1.8 * musicVol;
 }
 
 function playTrack(i: number): void {
@@ -218,6 +243,7 @@ function playTrack(i: number): void {
   nowPlaying = t.title;
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('plt-track'));
   player.volume = MUSIC_MAX * musicVol;
+  player.muted = muted;
   void player.play().catch((err: unknown) => {
     // Browsers refuse sound until the player has clicked or pressed a key:
     // start the moment they do. Any other failure (file missing): synth fallback.
@@ -258,8 +284,9 @@ export function currentTrackIndex(): number {
   return trackIdx;
 }
 
-/** Play a given soundtrack track, turning music on if needed. */
+/** Play a given soundtrack track, turning music (and sound) on if needed. */
 export function playTrackAt(i: number): void {
+  if (muted) setMuted(false);
   if (!musicOn) {
     trackIdx = (i + TRACKS.length) % TRACKS.length;
     setMusic(true);
@@ -312,7 +339,7 @@ function startSynth(): void {
   const filter = ac.createBiquadFilter();
   filter.type = 'lowpass';
   filter.frequency.value = 1800;
-  out.gain.value = 1.8 * musicVol;
+  out.gain.value = synthLevel();
   out.connect(filter).connect(ac.destination);
   musicGain = out;
   let next = ac.currentTime + 0.1;

@@ -114,6 +114,16 @@ export function combineFx(state: GameState): Fx {
   return fx;
 }
 
+/** A temperature for display: Fahrenheit first, Celsius alongside, e.g. "48 °F (9 °C)". */
+export function fmtTemp(c: number): string {
+  return `${Math.round((c * 9) / 5 + 32)} °F (${Math.round(c)} °C)`;
+}
+
+/** A temperature difference for display, e.g. "9 °F (5 °C)". */
+export function fmtTempDelta(dc: number): string {
+  return `${Math.round((Math.abs(dc) * 9) / 5)} °F (${Math.round(Math.abs(dc))} °C)`;
+}
+
 export function outdoorTemp(region: RegionDef, tick: number, tempNoise: number, tempOffset: number): number {
   const c = region.climate;
   const diurnal = Math.cos((2 * Math.PI * (hourOf(tick) - 15)) / 24);

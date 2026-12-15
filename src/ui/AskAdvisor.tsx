@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// "Ask the advisor" box under the advisor tips. Common questions get an instant built-in answer
-// written from the game's rules; anything else goes to the AI advisor (OpenRouter free model via
-// the market backend) when it is set up. The game's own windows stay the source of truth.
+// The Chief of Staff. One-tap briefings (company, projects, contracts, markets, best investments) and a
+// "Run the numbers" memo for any building, all computed in the browser with the game's own formulas.
+// Questions get an exact built-in answer when the game knows the numbers (NUMBERS), a rules answer
+// for common how-to questions (RULES), and, when it is set up, an AI answer from an OpenRouter free
+// model that is given the same briefing as grounded context (AI).
 
 import { useEffect, useState } from 'preact/hooks';
+import { ACTION_GUIDE, describeAction, parseOrders, runActions, splitAiActions, type AgentAction } from '../advisor/actions';
+import { assetsText, bestBets, chiefAnswer, chiefBriefing, contractsText, findBuildingType, investmentMemo, marketsText, memoText, money, projectsText, returnsText } from '../advisor/chief';
+import type { Game } from '../game/controller';
 import { FAQ, faqAnswer } from '../advisor/rules';
 import { gameSummary } from '../advisor/summary';
 import { advisorAvailable, askAdvisorApi } from '../market/advisorClient';
-import type { GameState } from '../sim';
+import { BUILDINGS, type GameState } from '../sim';
 
 interface Turn {
   q: string;
+  actions?: AgentAction[];
+  results?: { ok: boolean; msg: string }[];
+  numbers?: string;
   quick?: string;
   ai?: string;
   model?: string;
@@ -20,10 +28,68 @@ interface Turn {
 
 let availability: Promise<boolean> | null = null;
 
-export function AskAdvisor(props: { state: GameState }) {
+const BRIEFS: { id: string; label: string; q: string }[] = [
+  { id: 'brief', label: 'Briefing', q: 'Give me the full briefing' },
+  { id: 'returns', label: 'Returns', q: 'How is the business doing?' },
+  { id: 'projects', label: 'Timelines', q: 'When will my projects be online?' },
+  { id: 'assets', label: 'Assets', q: 'What do I own?' },
+  { id: 'contracts', label: 'Contracts', q: 'What are my contracts worth?' },
+  { id: 'markets', label: 'Markets', q: 'What are the markets doing?' },
+  { id: 'best', label: 'Best bets', q: 'What should I build next for the best return?' },
+];
+
+function briefFor(s: GameState, id: string): string {
+  switch (id) {
+    case 'returns':
+      return returnsText(s);
+    case 'projects':
+      return projectsText(s);
+    case 'assets':
+      return assetsText(s);
+    case 'contracts':
+      return contractsText(s);
+    case 'markets':
+      return marketsText(s);
+    case 'best': {
+      const b = bestBets(s, 3);
+      return b.length ? b.map((m, i) => `${i + 1}. ${m.name}: ${money(m.capex)}, online ${m.timeline.onlineDate}, ${money(m.net)} a year, payback ${m.paybackYears!.toFixed(1)} years, 10-yr NPV ${money(m.npv10)}`).join('\n') : 'Nothing pays back on its own at today’s prices.';
+    }
+    default:
+      return chiefBriefing(s);
+  }
+}
+
+/** Context for the AI: the briefing, the game summary and, if the question names a building, its memo. */
+export function aiContext(s: GameState, question: string): string {
+  const type = findBuildingType(question);
+  const parts = ['ACTION VERBS', ACTION_GUIDE, chiefBriefing(s), 'GAME STATE', gameSummary(s)];
+  if (type) parts.push('MEMO FOR THE BUILDING ASKED ABOUT', memoText(investmentMemo(s, type)));
+  return parts.join('\n').slice(0, 9400);
+}
+
+const Lines = (p: { text: string }) => (
+  <>
+    {p.text.split(/\n+/).map((line, k) => (
+      <p key={k} style={{ margin: '3px 0' }}>
+        {line.replace(/^\s*[-*]\s+/, '• ').replace(/\*\*/g, '')}
+      </p>
+    ))}
+  </>
+);
+
+let autoRun = (() => {
+  try {
+    return localStorage.getItem('plt.cosAuto') === '1';
+  } catch {
+    return false;
+  }
+})();
+
+export function AskAdvisor(props: { state: GameState; game: Game; onOpen: (id: string) => void }) {
   const [q, setQ] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [ai, setAi] = useState<boolean | null>(null);
+  const [memoType, setMemoType] = useState('');
   useEffect(() => {
     availability ??= advisorAvailable();
     let live = true;
@@ -33,36 +99,100 @@ export function AskAdvisor(props: { state: GameState }) {
     };
   }, []);
 
-  const ask = async (question: string) => {
+  const push = (t: Turn) => setTurns((all) => [t, ...all].slice(0, 4));
+
+  const [auto, setAuto] = useState(autoRun);
+  const run = (turn: Turn) => {
+    if (!turn.actions?.length) return;
+    const results = runActions(props.game, turn.actions, props.onOpen);
+    setTurns((t) => t.map((x) => (x === turn ? { ...x, results } : x)));
+  };
+
+  const ask = async (question: string, numbers?: string) => {
     const text = question.trim();
     if (!text) return;
     setQ('');
-    const quick = faqAnswer(text)?.a;
-    const turn: Turn = { q: text, quick, pending: !!ai };
-    setTurns((t) => [turn, ...t].slice(0, 4));
-    if (!ai) return;
-    const r = await askAdvisorApi(text, gameSummary(props.state));
-    setTurns((t) => t.map((x) => (x === turn ? { ...x, pending: false, ai: r.answer, model: r.model, error: r.answer ? undefined : r.error } : x)));
+    const s = props.state;
+    // Orders ("build a data center and speed up") become game actions, no AI needed.
+    const orders = numbers ? null : parseOrders(s, text);
+    if (orders) {
+      const turn: Turn = { q: text, actions: orders };
+      push(turn);
+      if (auto) setTimeout(() => run(turn), 0);
+      return;
+    }
+    const turn: Turn = { q: text, numbers: numbers ?? chiefAnswer(s, text) ?? undefined, quick: numbers ? undefined : faqAnswer(text)?.a, pending: !!ai && !numbers };
+    push(turn);
+    if (!ai || numbers) return;
+    const r = await askAdvisorApi(text, aiContext(s, text));
+    const split = r.answer ? splitAiActions(r.answer) : { text: '', actions: [] };
+    setTurns((t) => t.map((x) => (x === turn ? { ...x, pending: false, ai: split.text || undefined, actions: split.actions.length ? split.actions : undefined, model: r.model, error: r.answer ? undefined : r.error } : x)));
   };
+
+  const options = BUILDINGS.filter((d) => d.gen || d.hall || d.storage || d.quantum || d.process || d.id === 'substation');
 
   return (
     <div class="ask-advisor" data-testid="ask-advisor">
+      <div class="row ask-chips" style={{ gap: '4px', marginTop: '6px' }} role="group" aria-label="Briefings">
+        {BRIEFS.map((b) => (
+          <button key={b.id} class="btn small" type="button" data-testid={`brief-${b.id}`} onClick={() => void ask(b.q, briefFor(props.state, b.id))}>
+            {b.label}
+          </button>
+        ))}
+      </div>
+      <div class="row" style={{ gap: '6px', marginTop: '6px', flexWrap: 'nowrap' }}>
+        <select
+          class="grow"
+          aria-label="Run the numbers on a building"
+          value={memoType}
+          data-testid="memo-pick"
+          onChange={(e) => {
+            const v = (e.target as HTMLSelectElement).value;
+            setMemoType('');
+            if (v) void ask(`Run the numbers on a ${BUILDINGS.find((d) => d.id === v)?.name ?? v}`, memoText(investmentMemo(props.state, v)));
+          }}
+        >
+          <option value="">Run the numbers on…</option>
+          {options.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+      </div>
       <form
         class="row"
-        style={{ gap: '6px', flexWrap: 'nowrap', marginTop: '8px' }}
+        style={{ gap: '6px', flexWrap: 'nowrap', marginTop: '6px' }}
         onSubmit={(e) => {
           e.preventDefault();
           void ask(q);
         }}
       >
-        <input type="text" class="grow" placeholder="Ask the advisor anything…" value={q} maxLength={300} aria-label="Ask the advisor" data-testid="ask-input" onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <input type="text" class="grow" placeholder="Ask, or give an order: “build a data center”…" value={q} maxLength={300} aria-label="Ask your Chief of Staff" data-testid="ask-input" onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
         <button class="btn primary small" type="submit" disabled={!q.trim()} data-testid="ask-send">
           Ask
         </button>
       </form>
+      <label class="row dim" style={{ gap: '6px', fontSize: '0.82em', marginTop: '4px' }}>
+        <input
+          type="checkbox"
+          checked={auto}
+          onChange={(e) => {
+            autoRun = (e.target as HTMLInputElement).checked;
+            setAuto(autoRun);
+            try {
+              localStorage.setItem('plt.cosAuto', autoRun ? '1' : '0');
+            } catch {
+              // not remembered
+            }
+          }}
+          data-testid="ask-auto"
+        />
+        Act on my orders without asking
+      </label>
       {turns.length === 0 && (
         <div class="row ask-chips" style={{ gap: '4px', marginTop: '6px' }}>
-          {FAQ.slice(0, 4).map((f) => (
+          {FAQ.slice(0, 3).map((f) => (
             <button key={f.q} class="btn small" type="button" onClick={() => void ask(f.q)}>
               {f.q}
             </button>
@@ -72,28 +202,58 @@ export function AskAdvisor(props: { state: GameState }) {
       {turns.map((t, i) => (
         <div key={i} class="ask-turn">
           <div class="ask-q">{t.q}</div>
+          {t.actions && (
+            <div class="ask-a orders" data-testid="ask-orders">
+              <span class="tag LIVE">ORDERS</span>
+              <ol>
+                {t.actions.map((a, k) => (
+                  <li key={k}>{describeAction(a)}</li>
+                ))}
+              </ol>
+              {t.results ? (
+                <ul class="results" data-testid="ask-results">
+                  {t.results.map((r, k) => (
+                    <li key={k} class={r.ok ? 'pos' : 'neg'}>
+                      {r.ok ? '✓' : '✗'} {r.msg}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div class="row" style={{ gap: '6px', justifyContent: 'flex-end' }}>
+                  <button class="btn small" onClick={() => setTurns((all) => all.filter((x) => x !== t))}>
+                    Cancel
+                  </button>
+                  <button class="btn small primary" onClick={() => run(t)} data-testid="ask-run">
+                    Run {t.actions.length === 1 ? 'it' : `all ${t.actions.length}`}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {t.numbers && (
+            <div class="ask-a" data-testid="ask-numbers">
+              <span class="tag LIVE">NUMBERS</span>
+              <Lines text={t.numbers} />
+            </div>
+          )}
           {t.quick && (
             <p class="ask-a" data-testid="ask-quick">
               <span class="tag LIVE">RULES</span> {t.quick}
             </p>
           )}
-          {t.pending && <p class="dim">The advisor is thinking…</p>}
+          {t.pending && <p class="dim">Your Chief of Staff is thinking…</p>}
           {t.ai && (
             <div class="ask-a" data-testid="ask-ai">
-              <span class="tag DELAYED">AI</span>{' '}
-              {t.ai.split(/\n+/).map((line, k) => (
-                <p key={k} style={{ margin: '4px 0' }}>
-                  {line.replace(/^\s*[-*]\s+/, '• ').replace(/\*\*/g, '')}
-                </p>
-              ))}
+              <span class="tag DELAYED">AI</span>
+              <Lines text={t.ai} />
               <div class="dim" style={{ fontSize: '0.8em' }}>
-                AI answers can be wrong; the game's windows show the real numbers.{t.model ? ` (${t.model.replace(/:free$/, '')})` : ''}
+                AI answers can be wrong; NUMBERS answers and the game's windows are exact.{t.model ? ` (${t.model.replace(/:free$/, '')})` : ''}
               </div>
             </div>
           )}
-          {t.error && !t.quick && <p class="dim">{t.error}</p>}
-          {!t.quick && !t.ai && !t.pending && !t.error && ai === false && (
-            <p class="dim">That one needs the AI advisor, which is not set up yet. Try a common question above, or open Learn for the guide.</p>
+          {t.error && !t.quick && !t.numbers && <p class="dim">{t.error}</p>}
+          {!t.quick && !t.numbers && !t.ai && !t.pending && !t.error && ai === false && (
+            <p class="dim">That one needs the AI Chief of Staff, which is not switched on yet. Try a briefing button or "Run the numbers" above, or open Learn.</p>
           )}
         </div>
       ))}

@@ -217,12 +217,14 @@ export function MenuScreen(props: {
   syncNote: string;
   onContinue: () => void;
   onNew: (kind: 'standard' | 'scenarios') => void;
+  onTutorial: () => void;
   onLoad: (id: string) => void;
   onDelete: (id: string) => void;
   onImport: (text: string) => void;
   onSignOut: () => void;
 }) {
   const [showLoad, setShowLoad] = useState(false);
+  const newcomer = (props.profile?.stats.gamesStarted ?? 0) === 0 && props.saves.length === 0;
   return (
     <main class="page">
       <div class="card wide">
@@ -238,7 +240,13 @@ export function MenuScreen(props: {
             </button>
           </div>
         </div>
-        <div class="menu-grid" style={{ marginTop: '6px' }}>
+        <button class={`begin-here ${newcomer ? 'first' : ''}`} onClick={props.onTutorial} data-testid="menu-begin">
+          <span class="begin-k">{newcomer ? 'New here? Start with this' : 'Tutorial'}</span>
+          <b>Begin here: build your first powered site</b>
+          <span>A 5-minute guided walkthrough. Buy land with a grid connection, connect it, build a data hall and sign your first tenants, one step at a time, with "Show me" and "Do it for me" when you need them.</span>
+          <span class="begin-go">Start the walkthrough →</span>
+        </button>
+        <div class="menu-grid" style={{ marginTop: '10px' }}>
           <button class="tile-btn" disabled={!props.latest} onClick={props.onContinue} data-testid="menu-continue">
             <b>Continue</b>
             <span>{props.latest ? `${props.latest.meta.title}, ${props.latest.meta.dateLabel}` : 'No saved game yet'}</span>

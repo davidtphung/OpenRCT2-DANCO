@@ -556,6 +556,118 @@ def m_heliumrecovery(w, h, M):
     box(0.6, 0.6, 0.9, 0.9, 2, 9, M['trim'])
 
 
+def m_dac(w, h, M):
+    # Direct air capture: a long bank of fan contactor modules, a regeneration block and a CO2 line.
+    pad(w, h, M['concrete'])
+    for i in range(4):
+        u0 = 0.2 + i * 0.62
+        box(u0, 0.2, u0 + 0.55, 1.15, 1, 15, M['cladding'])
+        for j in range(2):
+            cyl(u0 + 0.275, 0.45 + j * 0.45, 0.17, 15, 16, M['darksteel'])
+        trim_band(u0, 0.2, u0 + 0.55, 1.15, 12, M, 1)
+    box(0.3, 1.35, 1.4, 1.85, 1, 11, M['white'])
+    trim_band(0.3, 1.35, 1.4, 1.85, 8, M, 2)
+    cyl(2.0, 1.6, 0.18, 1, 14, M['green'])
+    cyl(2.5, 1.6, 0.18, 1, 14, M['green'])
+    pipe((1.4, 1.6, 5), (2.8, 1.6, 5), 0.04, M['green'])
+    pipe((2.8, 1.6, 5), (2.8, 1.95, 1.5), 0.04, M['green'])
+
+
+def m_desal(w, h, M):
+    # Reverse-osmosis desalination: membrane hall, pressure-vessel racks, clear-water tanks.
+    pad(w, h, M['concrete'])
+    box(0.2, 0.2, 1.7, 1.2, 1, 16, M['white'])
+    trim_band(0.2, 0.2, 1.7, 1.2, 10, M, 3)
+    windows(0.3, 1.6, 0.2, 5, 9, M['glass'], 6)
+    for j in range(3):
+        box(1.9, 0.25 + j * 0.3, 2.8, 0.4 + j * 0.3, 1, 4, M['blueaccent'])
+    for u, v in ((0.55, 1.6), (1.25, 1.6)):
+        cyl(u, v, 0.3, 1, 10, M['white'])
+        cyl(u, v, 0.27, 10, 10.6, M['water'])
+    box(1.9, 1.3, 2.8, 1.85, 1, 3, M['water'], bevel=0)
+    pipe((1.6, 1.6, 4), (1.9, 1.6, 4), 0.04, M['cyan'])
+    pipe((1.7, 0.7, 6), (1.9, 0.7, 6), 0.04, M['cyan'])
+
+
+def m_firestation(w, h, M):
+    # Red-brick station with three tall apparatus bays and a hose-drying tower.
+    pad(w, h, M['concrete'])
+    box(0.2, 0.2, 1.5, 1.6, 1, 13, M['brick'])
+    roof(0.2, 0.2, 1.5, 1.6, 13, 3, M['roof'])
+    for i in range(3):
+        u = 0.3 + i * 0.4
+        box(u, 0.18, u + 0.3, 0.22, 1, 8, M['redstripe'], bevel=0)
+    box(1.55, 1.2, 1.85, 1.6, 1, 24, M['brick'])
+    box(1.5, 1.15, 1.9, 1.65, 24, 25, M['white'])
+    box(0.3, 1.75, 1.1, 1.9, 1, 2, M['redstripe'])
+
+
+def m_hospital(w, h, M):
+    # A stepped white medical block with a glass entrance, a red cross band and a rooftop helipad.
+    pad(w, h, M['concrete'])
+    box(0.25, 0.25, 2.75, 2.2, 1, 16, M['white'])
+    windows(0.35, 2.65, 0.25, 4, 14, M['glass'], 12)
+    box(0.6, 0.6, 2.4, 1.9, 16, 34, M['white'])
+    windows(0.7, 2.3, 0.6, 18, 32, M['glass'], 9)
+    trim_band(0.6, 0.6, 2.4, 1.9, 30, M, 3)
+    cyl(1.5, 1.25, 0.45, 34, 34.6, M['darksteel'])
+    box(1.35, 1.2, 1.65, 1.3, 34.6, 34.8, M['white'], bevel=0)
+    box(1.45, 1.1, 1.55, 1.4, 34.6, 34.8, M['white'], bevel=0)
+    box(1.2, 0.05, 1.8, 0.25, 1, 7, M['glass'])
+    box(0.4, 0.24, 1.0, 0.26, 12, 15, M['redstripe'], bevel=0)
+
+
+def m_watertreatment(w, h, M):
+    # Round clarifier basins, filter beds and a small control building.
+    pad(w, h, M['concrete'])
+    for u in (0.6, 1.5):
+        cyl(u, 0.65, 0.42, 1, 4, M['concrete'])
+        cyl(u, 0.65, 0.38, 3.6, 3.9, M['water'])
+        box(u - 0.4, 0.62, u + 0.4, 0.68, 4, 5, M['steel'], bevel=0)
+    for i in range(3):
+        box(0.25 + i * 0.5, 1.2, 0.65 + i * 0.5, 1.8, 1, 2.6, M['water'], bevel=0)
+    box(2.1, 0.3, 2.8, 1.0, 1, 10, M['white'])
+    trim_band(2.1, 0.3, 2.8, 1.0, 7, M, 2)
+    pipe((1.9, 0.65, 3), (2.1, 0.65, 3), 0.035, M['cyan'])
+    tree(2.4, 1.5, 0.9, M)
+
+
+def m_school(w, h, M):
+    # A two-storey brick school with a gabled roof, big windows and a sports court.
+    pad(w, h, M['concrete'])
+    box(0.2, 0.2, 1.8, 1.0, 1, 12, M['brick'])
+    roof(0.2, 0.2, 1.8, 1.0, 12, 4, M['roof'])
+    windows(0.3, 1.7, 0.2, 3, 10, M['glass'], 7)
+    box(0.25, 1.15, 1.75, 1.85, 1, 1.4, M['green'], bevel=0)
+    box(0.95, 1.15, 1.05, 1.85, 1.4, 1.5, M['white'], bevel=0)
+    tree(1.9, 1.9, 0.8, M)
+
+
+def m_communitycenter(w, h, M):
+    # A low timber-and-glass hall with a sawtooth roof.
+    pad(w, h, M['concrete'])
+    box(0.15, 0.15, 1.85, 0.85, 1, 8, M['cladding'])
+    windows(0.25, 1.75, 0.15, 2, 7, M['glass'], 6)
+    for i in range(3):
+        u = 0.2 + i * 0.55
+        roof(u, 0.15, u + 0.55, 0.85, 8, 3, M['roof'])
+    tree(1.9, 0.9, 0.7, M)
+
+
+def m_busdepot(w, h, M):
+    # A canopy over charging bays with a row of electric buses.
+    pad(w, h, M['asphalt'])
+    for i in range(5):
+        u = 0.35 + i * 0.5
+        box(u - 0.12, 0.35, u + 0.12, 1.45, 1, 4.5, M['white'])
+        box(u - 0.12, 0.35, u + 0.12, 1.45, 4.5, 5, M['green'], bevel=0)
+        box(u - 0.04, 1.5, u + 0.04, 1.58, 1, 5, M['darksteel'], bevel=0)
+    slab(0.1, 0.2, 2.9, 1.7, 9, 9.6, M['panel'])
+    for u in (0.2, 1.5, 2.8):
+        box(u - 0.03, 0.25, u + 0.03, 0.31, 1, 9, M['steel'], bevel=0)
+        box(u - 0.03, 1.6, u + 0.03, 1.66, 1, 9, M['steel'], bevel=0)
+
+
 MODELS = {k[2:]: v for k, v in list(globals().items()) if k.startswith('m_') and callable(v)}
 
 
@@ -670,7 +782,11 @@ def main():
         render(sc, os.path.join(OUT, f'{type_id}_mask.png'))
         done.append(type_id)
         print(f'[plt] rendered {type_id} ({w}x{h})', flush=True)
-    with open(os.path.join(OUT, 'manifest.json'), 'w') as f:
+    # A partial run (ids after the output folder) keeps the sprites already in the manifest.
+    path = os.path.join(OUT, 'manifest.json')
+    if ONLY and os.path.exists(path):
+        done = sorted(set(done) | set(json.load(open(path)).get('sprites', [])))
+    with open(path, 'w') as f:
         json.dump({'scale': SCALE, 'headroom': HEADROOM, 'sprites': sorted(done)}, f, indent=2)
     print(f'[plt] done: {len(done)} sprites', flush=True)
 

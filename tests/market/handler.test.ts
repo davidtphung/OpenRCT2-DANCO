@@ -121,7 +121,7 @@ describe('handleMarketRequest without keys: everything is the seeded baseline', 
     const wholesale = await get('/api/market/wholesale?region=nova');
     expect(wholesale.body).toMatchObject({ value: nova.market.wholesaleUsdMWh, unit: '$/MWh', isLive: false });
     expect(wholesale.res.headers.get('cache-control')).toBe(CACHE(600));
-    expect(point((await get('/api/market/wholesale?region=arizona')).body).note).toBe('no ISO in this region: simulated hub proxy');
+    expect(point((await get('/api/market/wholesale?region=arizona')).body).note).toMatch(/^no ISO in this region: simulated hub proxy/);
 
     const gas = await get('/api/market/commodity?symbol=gas');
     expect(gas.body).toMatchObject({ value: commoditiesJson.commodities.find((c) => c.symbol === 'gas')!.basePrice, unit: '$/MMBtu', isLive: false, source: 'Seeded baseline (data/commodities.json, ILLUSTRATIVE)' });

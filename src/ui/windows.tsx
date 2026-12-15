@@ -19,9 +19,11 @@ import {
   bdef,
   dateLabel,
   dayOf,
+  evaluateOffer,
   derived,
   describeGoods,
   firmMW,
+  fmtTemp,
   goodPrice,
   inventoryValue,
   leaseRate,
@@ -45,6 +47,8 @@ import {
   townDemandFactor,
   townLabel,
   townSize,
+  waterDeal,
+  waterDealPrice,
 } from '../sim';
 import type { SaveSummary } from '../platform';
 import { fetchGpuBoard, seededSnapshot } from '../market/client';
@@ -727,15 +731,43 @@ function TradeWin(props: WP) {
   const me = s.firms[0]!;
   const rivals = s.firms.filter((f) => !f.isPlayer && f.alive);
   const [to, setTo] = useState(rivals[0]?.id ?? 1);
-  const [giveSym, setGiveSym] = useState('carbon');
-  const [giveQty, setGiveQty] = useState(0);
-  const [takeSym, setTakeSym] = useState('gas');
-  const [takeQty, setTakeQty] = useState(0);
-  const [cash, setCash] = useState(0);
+  const [giveSym, setGiveSym] = useState('');
+  const [giveText, setGiveText] = useState('');
+  const [takeSym, setTakeSym] = useState('');
+  const [takeText, setTakeText] = useState('');
+  const [cashText, setCashText] = useState('');
+  const num = (t: string) => (Number.isFinite(Number(t)) ? Number(t) : 0);
+  const giveQty = Math.max(0, num(giveText));
+  const takeQty = Math.max(0, num(takeText));
+  const cash = num(cashText);
+  const setGiveQty = (v: number) => setGiveText(v > 0 ? String(v) : '');
+  const setTakeQty = (v: number) => setTakeText(v > 0 ? String(v) : '');
+  const setCash = (v: number) => setCashText(v !== 0 ? String(v) : '');
+  // Option labels are frozen per game day so open dropdowns do not flicker shut as stocks change each tick.
+  const labelDay = Math.floor(s.tick / 24);
   const [reply, setReply] = useState('');
   const partner = s.firms[to];
-  const give = giveQty > 0 ? { [giveSym]: giveQty } : {};
-  const take = takeQty > 0 ? { [takeSym]: takeQty } : {};
+  const give: Record<string, number> = giveSym && giveQty > 0 ? { [giveSym]: giveQty } : {};
+  const take: Record<string, number> = takeSym && takeQty > 0 ? { [takeSym]: takeQty } : {};
+  const dme = derived(s)[0];
+  const myPowerMW = Math.max(me.live.exportMW, (dme?.cleanMW ?? 0) + (dme?.fossilMW ?? 0));
+  const lists = useMemo(() => {
+    const mine = TRADE_GOODS.filter((g) => (g === 'power' ? myPowerMW >= 1 : (me.inv[g] ?? 0) >= 1)).map((g) => ({ g, label: `${goodName(g)} ${g === 'power' ? `(up to ${qty(myPowerMW)} MW)` : `(you have ${qty(me.inv[g] ?? 0)})`}` }));
+    const theirs = partner ? TRADE_GOODS.filter((g) => g !== 'power' && (partner.inv[g] ?? 0) >= 1).map((g) => ({ g, label: `${goodName(g)} (they have ${qty(partner.inv[g] ?? 0)})` })) : [];
+    return { mine, theirs };
+  }, [labelDay, to, s.offers.length, Object.keys(me.inv).length]);
+  const myGoods = lists.mine.map((x) => x.g);
+  const giveValue = giveSym ? giveQty * goodPrice(s, giveSym) : 0;
+  const takeValue = takeSym ? takeQty * goodPrice(s, takeSym) : 0;
+  const preview = ((): { ok: boolean; text: string; counter?: number; blocked: boolean } | null => {
+    if (!partner) return null;
+    const empty = Object.keys(give).length === 0 && Object.keys(take).length === 0 && cash === 0;
+    if (empty) return { ok: false, text: 'Pick what you give and what you want, or add cash.', blocked: true };
+    if (giveSym && giveSym !== 'power' && giveQty > (me.inv[giveSym] ?? 0) + 1e-9) return { ok: false, text: `You only have ${qty(me.inv[giveSym] ?? 0)} ${goodName(giveSym)}.`, blocked: true };
+    if (cash > me.cash) return { ok: false, text: 'You do not have that much cash.', blocked: true };
+    const v = evaluateOffer(s, partner, me, give, take, cash);
+    return v.accept ? { ok: true, text: `${partner.name} would accept: "${v.reason}"`, blocked: false } : { ok: false, text: `${partner.name}: "${v.reason}"`, counter: v.counterCash, blocked: false };
+  })();
   const offers = s.offers.filter((o) => o.to === 0);
   const day = dayOf(s.tick);
   if (rivals.length === 0)
@@ -801,36 +833,67 @@ function TradeWin(props: WP) {
           <div class="split">
             <div class="col">
               <b>You give</b>
-              <select aria-label="Good you give" value={giveSym} onChange={(e) => setGiveSym((e.target as HTMLSelectElement).value)}>
-                {TRADE_GOODS.map((g) => (
-                  <option key={g} value={g}>
-                    {goodName(g)} {g !== 'power' ? `(you have ${qty(me.inv[g] ?? 0)})` : ''}
+              <select aria-label="Good you give" value={giveSym} onChange={(e) => { setGiveSym((e.target as HTMLSelectElement).value); setGiveQty(0); }} data-testid="give-sym">
+                <option value="">Nothing (cash only)</option>
+                {lists.mine.map((x) => (
+                  <option key={x.g} value={x.g}>
+                    {x.label}
                   </option>
                 ))}
               </select>
-              <input type="number" aria-label="Quantity you give" min={0} value={giveQty} onInput={(e) => setGiveQty(Math.max(0, Number((e.target as HTMLInputElement).value)))} />
+              {myGoods.length === 0 && <span class="dim">You have no goods yet: offer cash, or buy goods in Market.</span>}
+              {giveSym && (
+                <div class="row" style={{ gap: '4px', flexWrap: 'nowrap' }}>
+                  <input type="text" inputMode="decimal" placeholder="0" aria-label="Quantity you give" value={giveText} onInput={(e) => setGiveText((e.target as HTMLInputElement).value.replace(/[^0-9.]/g, ''))} data-testid="give-qty" />
+                  <button class="btn small" type="button" onClick={() => setGiveQty(Math.floor(giveSym === 'power' ? myPowerMW : (me.inv[giveSym] ?? 0)))}>
+                    Max
+                  </button>
+                </div>
+              )}
             </div>
             <div class="col">
               <b>You get</b>
-              <select aria-label="Good you get" value={takeSym} onChange={(e) => setTakeSym((e.target as HTMLSelectElement).value)}>
-                {TRADE_GOODS.map((g) => (
-                  <option key={g} value={g}>
-                    {goodName(g)} {g !== 'power' ? `(they have ${qty(partner.inv[g] ?? 0)})` : ''}
+              <select aria-label="Good you get" value={takeSym} onChange={(e) => { setTakeSym((e.target as HTMLSelectElement).value); setTakeQty(0); }} data-testid="take-sym">
+                <option value="">Nothing (cash only)</option>
+                {lists.theirs.map((x) => (
+                  <option key={x.g} value={x.g}>
+                    {x.label}
                   </option>
                 ))}
               </select>
-              <input type="number" aria-label="Quantity you get" min={0} value={takeQty} onInput={(e) => setTakeQty(Math.max(0, Number((e.target as HTMLInputElement).value)))} />
+              {takeSym && (
+                <div class="row" style={{ gap: '4px', flexWrap: 'nowrap' }}>
+                  <input type="text" inputMode="decimal" placeholder="0" aria-label="Quantity you get" value={takeText} onInput={(e) => setTakeText((e.target as HTMLInputElement).value.replace(/[^0-9.]/g, ''))} data-testid="take-qty" />
+                  <button class="btn small" type="button" onClick={() => setTakeQty(Math.floor(takeSym === 'power' ? 0 : (partner.inv[takeSym] ?? 0) / 4))} title="A quarter of their stock">
+                    ¼
+                  </button>
+                  <button class="btn small" type="button" onClick={() => setTakeQty(Math.floor(takeSym === 'power' ? 0 : (partner.inv[takeSym] ?? 0)))}>
+                    Max
+                  </button>
+                </div>
+              )}
             </div>
           </div>
           <label class="row">
             Cash you add (negative to ask for cash)
-            <input type="number" step={50000} value={cash} onInput={(e) => setCash(Number((e.target as HTMLInputElement).value))} style={{ width: '140px' }} />
+            <input type="text" inputMode="numeric" placeholder="0" aria-label="Cash you add" value={cashText} onInput={(e) => setCashText((e.target as HTMLInputElement).value.replace(/[^0-9.-]/g, ''))} style={{ width: '140px' }} data-testid="trade-cash" />
           </label>
           <div class="dim">
-            Market value: you give {money(giveQty * goodPrice(s, giveSym) + Math.max(0, cash))}, you get {money(takeQty * goodPrice(s, takeSym) + Math.max(0, -cash))}.
+            Market value: you give {money(giveValue + Math.max(0, cash))}, you get {money(takeValue + Math.max(0, -cash))}.
           </div>
+          {preview && (
+            <div class={`note ${preview.ok ? '' : 'warn'}`} data-testid="trade-preview">
+              {preview.ok ? '✓ ' : ''}
+              {preview.text}{' '}
+              {preview.counter !== undefined && (
+                <button class="btn small" type="button" onClick={() => setCash(cash + preview.counter!)} data-testid="trade-fair">
+                  Make it fair (+{money(preview.counter)})
+                </button>
+              )}
+            </div>
+          )}
           <div class="row">
-            <button class="btn primary" onClick={() => setReply(game.exec({ t: 'offer', firm: 0, to, give, take, cash }, true).msg)} data-testid="propose">
+            <button class="btn primary" disabled={!preview || preview.blocked} onClick={() => { const r = game.exec({ t: 'offer', firm: 0, to, give, take, cash }, true); setReply(r.msg); if (r.ok) { setGiveQty(0); setTakeQty(0); setCash(0); } }} data-testid="propose">
               Propose
             </button>
             <button class="btn" onClick={() => setReply(game.exec({ t: 'alliance', firm: 0, target: to }, true).msg)}>
@@ -987,7 +1050,7 @@ function OpsWin(props: WP) {
             <dd>{firm.live.pue > 0 ? firm.live.pue.toFixed(2) : 'n/a'}</dd>
             <dt>Hall temperature</dt>
             <dd>
-              {firm.dcTemp.toFixed(0)} °C {firm.dcTripped ? '· TRIPPED (offline until below 30 °C)' : firm.dcTemp > 30 ? '· hot' : ''} <span class="dim">(outside {env.tempC.toFixed(0)} °C)</span>
+              {fmtTemp(firm.dcTemp)} {firm.dcTripped ? `· TRIPPED (offline until below ${fmtTemp(30)})` : firm.dcTemp > 30 ? '· hot' : ''} <span class="dim">(outside {fmtTemp(env.tempC)})</span>
             </dd>
             <dt>Heat to remove / cooling capacity</dt>
             <dd>
@@ -1055,6 +1118,94 @@ function OpsWin(props: WP) {
 
 // ---------------------------------------------------------------- town and footprint
 
+const SERVICES: { id: string; label: string; type: string }[] = [
+  { id: 'fire', label: 'Fire', type: 'firestation' },
+  { id: 'health', label: 'Health', type: 'hospital' },
+  { id: 'water', label: 'Clean water', type: 'watertreatment' },
+  { id: 'education', label: 'Schools', type: 'school' },
+  { id: 'civic', label: 'Community center', type: 'communitycenter' },
+  { id: 'transit', label: 'Transit', type: 'busdepot' },
+];
+
+function TownServices(props: { game: Game }) {
+  const s = props.game.state;
+  const d = derived(s)[0]!;
+  const have = d.services;
+  return (
+    <div class="note" style={{ marginTop: '10px' }} data-testid="town-services">
+      <b>
+        Community engagement: {have.length} of {SERVICES.length} town services
+      </b>
+      <div class="services-grid">
+        {SERVICES.map((x) => (
+          <span key={x.id} class={`svc ${have.includes(x.id) ? 'on' : ''}`} title={bdef(x.type).blurb}>
+            {have.includes(x.id) ? '✓' : '○'} {x.label}
+          </span>
+        ))}
+      </div>
+      <div class="dim">
+        Build these from the Town tools. Each raises public opinion (faster permits) and helps the town grow (more demand for your power).
+        {d.fireCut > 0 ? ` Fire cover cuts storm and fire damage to your sites by ${Math.round(d.fireCut * 100)}%.` : ''}
+        {d.pollutionCut > 0 ? ` Water treatment cuts pollution complaints by ${Math.round(d.pollutionCut * 100)}%.` : ''}
+        {have.length >= 6 ? ' Full set: +3 bonus opinion.' : ''}
+      </div>
+    </div>
+  );
+}
+
+function WaterDeal(props: { game: Game }) {
+  const { game } = props;
+  const s = game.state;
+  const d = derived(s)[0]!;
+  const deal = waterDeal(s, 0);
+  const [qtyText, setQtyText] = useState('');
+  const [years, setYears] = useState(10);
+  const [msg, setMsg] = useState('');
+  const price = waterDealPrice(s);
+  const qtyDay = Math.max(0, Math.min(d.desalAF, Number(qtyText) || Math.floor(d.desalAF * 0.8)));
+  return (
+    <div class="note" style={{ marginTop: '10px' }} data-testid="water-deal">
+      <b>Water for the town</b>
+      {deal ? (
+        <>
+          <div>
+            Supplying <b>{deal.qty} acre-feet a day</b> at {money(deal.price)}/acre-foot (about {money(deal.qty * deal.price * 30)} a month) until {dateLabel(deal.untilDay * 24)}.
+            {deal.short > 0.1 ? <span class="neg"> Falling short by {Math.round(deal.short * 100)}%: keep the desalination plants powered.</span> : <span class="pos"> Delivered in full.</span>}
+          </div>
+          <button class="btn small" onClick={() => setMsg(game.exec({ t: 'waterDeal', firm: 0, qtyDay: 0, months: 0 }).msg)}>
+            End the deal early
+          </button>
+        </>
+      ) : d.desalAF <= 0 ? (
+        <div class="dim">Build a Desalination plant (Town tools) to sell fresh water to the town under a long contract: steady income and goodwill. The town pays {money(price)} per acre-foot.</div>
+      ) : (
+        <>
+          <div class="dim">
+            Your desalination plants make {d.desalAF} acre-feet a day. The town pays {money(price)} per acre-foot, fixed for the term. Water you promise is set aside from your own sites' supply.
+          </div>
+          <div class="row" style={{ gap: '6px', marginTop: '4px' }}>
+            <label class="row" style={{ gap: '4px' }}>
+              Acre-feet a day
+              <input type="text" inputMode="numeric" placeholder={String(Math.floor(d.desalAF * 0.8))} value={qtyText} onInput={(e) => setQtyText((e.target as HTMLInputElement).value.replace(/[^0-9]/g, ''))} style={{ width: '70px' }} data-testid="water-qty" />
+            </label>
+            <select value={years} onChange={(e) => setYears(Number((e.target as HTMLSelectElement).value))} aria-label="Contract term">
+              {[5, 10, 15, 20].map((y) => (
+                <option key={y} value={y}>
+                  {y} years
+                </option>
+              ))}
+            </select>
+            <button class="btn small primary" onClick={() => setMsg(game.exec({ t: 'waterDeal', firm: 0, qtyDay, months: years * 12 }).msg)} data-testid="water-sign">
+              Offer {qtyDay} AF/day ({money(qtyDay * price * 360)}/yr)
+            </button>
+          </div>
+        </>
+      )}
+      {msg && <div class="dim">{msg}</div>}
+    </div>
+  );
+}
+
 function TownWin(props: WP) {
   const { game } = props;
   const s = game.state;
@@ -1070,6 +1221,8 @@ function TownWin(props: WP) {
     ['Blackouts blamed on industry', parts.blackouts],
     ['Unease about your reactors', parts.nuclear],
     ['Your share of a high footprint', parts.footprint],
+    ['Water you supply the town', parts.water],
+    ['Town services you run', parts.services],
   ];
   const total = s.firms.reduce((a, f) => a + f.stats.emissionsT, 0);
   return (
@@ -1105,6 +1258,8 @@ function TownWin(props: WP) {
           </button>
         ))}
       </div>
+      <TownServices game={game} />
+      <WaterDeal game={game} />
       <h3 style={{ marginTop: '12px' }}>
         <Term id="global-footprint" onLearn={props.onLearn}>Global Footprint</Term>: {fp.value.toFixed(0)} <span class="dim">(peak {fp.peak.toFixed(0)})</span>
       </h3>

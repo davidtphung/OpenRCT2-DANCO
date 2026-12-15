@@ -359,6 +359,7 @@ export class Renderer {
   // ---------------------------------------------------------------- frame
 
   draw(now: number): void {
+    this.badgeHits.length = 0;
     const t0 = performance.now();
     const state = this.getState();
     const m = state.map;
@@ -690,7 +691,7 @@ export class Renderer {
     }
     if (b.state !== BState.On) {
       const [ix, iy] = P(def.w / 2, def.h / 2, 30);
-      this.badge(ix, iy, b.state === BState.Broken ? '!' : 'II', b.state === BState.Broken ? '#D55E00' : '#777');
+      this.badge(ix, iy, b.state === BState.Broken ? '!' : 'II', b.state === BState.Broken ? '#D55E00' : '#777', b.uid);
       return;
     }
     const eff = Math.abs(b.eff);
@@ -777,14 +778,33 @@ export class Renderer {
     }
     if (glyph) {
       const [ix, iy] = P(def.w / 2, def.h / 2, 40 + (motion ? Math.sin(now / 220) * 2 : 0));
-      this.badge(ix, iy, glyph, '#D55E00');
+      this.badge(ix, iy, glyph, '#D55E00', b.uid);
     }
   }
 
-  private badge(x: number, y: number, text: string, color: string): void {
+  /** Screen rectangles (CSS px) of the alert badges drawn this frame, for click-to-fix. */
+  private badgeHits: { uid: number; x0: number; y0: number; x1: number; y1: number }[] = [];
+
+  /** The building whose alert badge is under a point on the canvas (CSS px), if any. */
+  alertAt(x: number, y: number): number | null {
+    for (let i = this.badgeHits.length - 1; i >= 0; i--) {
+      const h = this.badgeHits[i]!;
+      if (x >= h.x0 - 6 && x <= h.x1 + 6 && y >= h.y0 - 6 && y <= h.y1 + 6) return h.uid;
+    }
+    return null;
+  }
+
+  private badge(x: number, y: number, text: string, color: string, uid?: number): void {
     const ctx = this.ctx;
     ctx.font = '800 8px system-ui, sans-serif';
     const w = Math.max(14, ctx.measureText(text).width + 8);
+    if (uid !== undefined) {
+      const m = ctx.getTransform();
+      const toCss = (px: number, py: number): [number, number] => [(m.a * px + m.c * py + m.e) / this.dpr, (m.b * px + m.d * py + m.f) / this.dpr];
+      const [ax, ay] = toCss(x - w / 2, y - 7);
+      const [bx, by] = toCss(x + w / 2, y + 6);
+      this.badgeHits.push({ uid, x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) });
+    }
     ctx.fillStyle = color;
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 1.2;

@@ -53,7 +53,7 @@ export function Win(props: { title: string; onClose: () => void; width?: number;
       role="dialog"
       aria-label={props.title}
       data-win={props.id}
-      style={{ left: `${pos.x}px`, top: `${pos.y}px`, width: `${props.width ?? 460}px`, zIndex: z }}
+      style={{ left: `${pos.x}px`, top: `${pos.y}px`, width: `${props.width ?? 460}px`, maxHeight: `calc(100dvh - ${Math.max(0, pos.y) + 10}px)`, zIndex: z }}
       onPointerDown={() => setZ(++zTop)}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {

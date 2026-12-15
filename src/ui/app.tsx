@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AuthUser, PlayerProfile, SaveSummary, SyncConflict } from '../platform';
-import { REGION, SCENARIO, newGame, scenario as scenarioOf } from '../sim';
+import { REGION, SCENARIO, dateLabel, newGame, scenario as scenarioOf } from '../sim';
 import { Game } from '../game/controller';
 import { money } from './fmt';
 import { GameScreen } from './gamescreen';
@@ -108,12 +108,38 @@ export function App() {
     };
   }, [phase]);
 
+  // Real-World games keep their market data fresh: retry soon if the first fetch was slow (cold
+  // backend), then refresh every 10 minutes, so the badge upgrades from DELAYED to LIVE by itself.
+  useEffect(() => {
+    if (phase !== 'game') return;
+    let stop = false;
+    const tick = async () => {
+      const g = gameRef.current;
+      if (stop || !g || g.state.cfg.baseline.mode !== 'real') return;
+      const ok = await refreshLiveData(g.state).catch(() => false);
+      if (ok && !stop) g.notify();
+    };
+    const first = window.setTimeout(() => {
+      const badge = gameRef.current?.state.cfg.baseline.provenance.overall?.badge;
+      if (badge !== 'LIVE') void tick();
+    }, 20_000);
+    const every = window.setInterval(() => void tick(), 10 * 60_000);
+    return () => {
+      stop = true;
+      window.clearTimeout(first);
+      window.clearInterval(every);
+    };
+  }, [phase, gameRef.current]);
+
   const persist = async (kind: 'auto' | 'manual') => {
     const g = gameRef.current;
     if (!g || !user) return;
     try {
       const env = await saveGame(user, g.state, kind, undefined, kind === 'manual' ? saveIdRef.current : undefined);
-      if (kind === 'manual') saveIdRef.current = env.id;
+      if (kind === 'manual') {
+        saveIdRef.current = env.id;
+        g.toast('info', `Game saved (${dateLabel(g.state.tick)}).${user.isGuest ? '' : ' It syncs to your account.'}`);
+      }
       if (profile) {
         const next = { ...profile, lastSaveId: env.id, stats: { ...profile.stats, bestVp: Math.max(profile.stats.bestVp, g.state.firms[0]?.vp.total ?? 0) } };
         setProfile(next);
@@ -202,6 +228,10 @@ export function App() {
             setInitial(undefined);
             setSetupKind(kind);
             setPhase('setup');
+          }}
+          onTutorial={() => {
+            const sc = scenarioOf('first-light');
+            void start({ scenarioId: sc.id, regionId: sc.regionId ?? 'ohio', mode: 'fixed', seed: sc.seed ?? 1017, companyName: profile?.companyName || 'Firstlight Power', level: 'simple' });
           }}
           onLoad={(id) => void load(id)}
           onDelete={async (id) => {
@@ -301,6 +331,13 @@ export function App() {
           </div>
         </div>
       )}
+      <div class={`credit ${phase === 'game' ? 'in-game' : ''}`} data-testid="credit">
+        <span class="nlt143">NLT143 RESEARCH</span>
+        <span aria-hidden="true"> · </span>
+        <a href="https://x.com/davidtphung" target="_blank" rel="noopener noreferrer">
+          @davidtphung
+        </a>
+      </div>
     </>
   );
 }

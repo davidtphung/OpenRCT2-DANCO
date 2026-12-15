@@ -2,6 +2,8 @@
 // Smoke test for the whole loop in a real browser: sign in with the dev code, start a game,
 // buy land, build, run the clock, save, reload the page and continue from the save.
 import { expect, test, type Page } from '@playwright/test';
+import { TRACKS } from '../src/game/audio';
+const TRACK_COUNT = TRACKS.length;
 
 interface Hook {
   game: {
@@ -56,7 +58,7 @@ test('login, build, simulate, save and continue', async ({ page }) => {
   await expect(page.getByTestId('ask-quick')).toContainText('net out across all your parcels');
   await page.getByTestId('playlist-btn').click();
   await expect(page.getByTestId('playlist')).toContainText('Grid Online');
-  await expect(page.getByTestId('playlist').locator('li')).toHaveCount(20);
+  await expect(page.getByTestId('playlist').locator('li')).toHaveCount(TRACK_COUNT);
   await expect(page.getByTestId('music-volume')).toBeVisible();
   await page.getByTestId('playlist-btn').click();
   await page.waitForFunction(() => !!window.__plt);

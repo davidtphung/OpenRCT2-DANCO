@@ -45,10 +45,18 @@ export interface FirmDerived {
   all: Building[];
   gridCap: number;
   waterRights: number;
+  /** Fresh water from running desalination plants, acre-feet a day (before any town deal). */
+  desalAF: number;
   workers: number;
   opexDay: number;
   rdLabs: number;
   parks: number;
+  /** Opinion points from running civic buildings (not parks), town growth they add, and side benefits. */
+  civic: number;
+  civicGrowth: number;
+  fireCut: number;
+  pollutionCut: number;
+  services: string[];
   wasteCap: number;
   heliumSaving: number;
   hallCap: Record<HallClass, number>;
@@ -151,10 +159,16 @@ function build(state: GameState): FirmDerived[] {
     all: [],
     gridCap: 0,
     waterRights: 0,
+    desalAF: 0,
     workers: 0,
     opexDay: 0,
     rdLabs: 0,
     parks: 0,
+    civic: 0,
+    civicGrowth: 0,
+    fireCut: 0,
+    pollutionCut: 0,
+    services: [],
     wasteCap: 0,
     heliumSaving: 0,
     hallCap: { air: 0, liquid: 0, gpu: 0 },
@@ -200,9 +214,17 @@ function build(state: GameState): FirmDerived[] {
     else d.misc.push(b);
     if (def.substationMW) substationByParcel.set(b.parcel, (substationByParcel.get(b.parcel) ?? 0) + def.substationMW);
     if (def.researchBonus) d.rdLabs += 1;
-    if (def.opinion) d.parks += 1;
+    if (def.opinion && !def.service) d.parks += 1;
+    if (def.service) {
+      d.civic += def.opinion ?? 0;
+      d.civicGrowth += def.growth ?? 0;
+      d.fireCut = Math.min(0.45, d.fireCut + (def.damageCut ?? 0));
+      d.pollutionCut = Math.min(0.4, d.pollutionCut + (def.pollutionCut ?? 0));
+      if (!d.services.includes(def.service)) d.services.push(def.service);
+    }
     if (def.wasteCapacity) d.wasteCap += def.wasteCapacity;
     if (def.heliumSaving) d.heliumSaving = Math.max(d.heliumSaving, def.heliumSaving);
+    if (def.desal) d.desalAF += def.desal;
   }
   for (const p of state.parcels) {
     if (p.owner < 0) continue;
@@ -211,6 +233,11 @@ function build(state: GameState): FirmDerived[] {
     d.parcels.push(p.id);
     d.waterRights += p.waterAF;
     d.gridCap += Math.min(p.gridMW * d.fx.gridMult, substationByParcel.get(p.id) ?? 0);
+  }
+  // Desalinated water covers the firm's own sites; water promised to the town is set aside first.
+  for (const d of out) {
+    const deal = state.flags[`water:${out.indexOf(d)}:qty`] ?? 0;
+    d.waterRights += Math.max(0, d.desalAF - deal);
   }
   return out;
 }

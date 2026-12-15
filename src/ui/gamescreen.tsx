@@ -4,6 +4,9 @@
 // to the game go through `game.exec(command)`.
 
 import { AskAdvisor } from './AskAdvisor';
+import { TimelapseControls } from './TimelapseDialog';
+import { Coach, COACH_DONE } from './Coach';
+import { diagnose } from './diagnose';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   BAL,
@@ -33,6 +36,8 @@ import {
   type BuildingDef,
   type GameState,
   type Parcel,
+  townLabel,
+  townSize,
 } from '../sim';
 import { Renderer, type OverlayId } from '../render/renderer';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
@@ -77,6 +82,7 @@ export function useSmallScreen(): boolean {
 }
 
 export function GameScreen(props: { game: Game; onMenu: () => void; onReport: () => void; onSave: (kind: 'auto' | 'manual') => Promise<void>; userLabel: string; openWindow?: WinId }) {
+  const [saving, setSaving] = useState(false);
   const { game } = props;
   useTick(game);
   const s = game.state;
@@ -88,6 +94,10 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
   const [learn, setLearn] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<OverlayId>('none');
   const [showList, setShowList] = useState(false);
+  const plRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (showList) plRef.current?.querySelector('.cur')?.scrollIntoView({ block: 'center' });
+  }, [showList]);
   useEffect(() => {
     // Re-render when the soundtrack moves on by itself, so the playlist shows the right track.
     const on = () => force((n) => n + 1);
@@ -211,6 +221,13 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
       drag.current = null;
       return;
     }
+    // Alert badges ("!", LOW, HOT): click to see the problem and fix it.
+    const alert = e.button === 0 ? r.alertAt(x, y) : null;
+    if (alert !== null) {
+      setSel({ kind: 'building', uid: alert });
+      game.setTool({ kind: 'inspect' });
+      return;
+    }
     const pan = e.button !== 0 || game.tool.kind !== 'road';
     drag.current = { x, y, moved: false, pan, tile: r.pick(x, y), id: e.pointerId };
     if (e.button === 2) game.setTool({ kind: 'inspect' });
@@ -324,11 +341,8 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
     return () => window.removeEventListener('keydown', onKey);
   }, [game, cat, s]);
 
-  // ---- tutorial auto-advance
-  const tut = scen.tutorial ? tutorialStep(s, game.speed) : null;
-  useEffect(() => {
-    if (tut && tut.index !== s.tutorialStep) game.exec({ t: 'tutorial', step: tut.index }, true);
-  }, [tut?.index]);
+  // ---- guided first build ("Begin here")
+  const coachOn = !!scen.tutorial && s.tutorialStep < COACH_DONE;
 
   const monthNet = ledgerRevenue(firm.ledger) - ledgerExpenses(firm.ledger);
   const fp = s.footprint.value;
@@ -369,6 +383,20 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
         <button class="chip" onClick={props.onMenu} aria-label="Save and return to the main menu" data-testid="hud-menu">
           <span class="k">Menu</span>
           <span class="v">☰</span>
+        </button>
+        <button
+          class="chip save-chip"
+          disabled={saving}
+          onClick={() => {
+            setSaving(true);
+            void props.onSave('manual').finally(() => setSaving(false));
+          }}
+          aria-label="Save game (Ctrl+S)"
+          title="Save game (Ctrl+S)"
+          data-testid="hud-save"
+        >
+          <span class="k">{saving ? 'Saving' : 'Save'}</span>
+          <span class="v">💾</span>
         </button>
         <button class="chip show-sm" onClick={() => setMore((v) => !v)} aria-expanded={more} aria-label={more ? 'Hide stats and windows' : 'Show stats and windows'} data-testid="hud-more">
           <span class="k">{more ? 'Less' : 'More'}</span>
@@ -457,14 +485,30 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
             <option value="solar">Solar quality</option>
             <option value="wind">Wind quality</option>
           </select>
-          <button class="btn small" aria-pressed={!isMuted()} onClick={() => { setMuted(!isMuted()); force((n) => n + 1); }} aria-label={isMuted() ? 'Turn sound on' : 'Turn sound off'}>
+          <TimelapseControls
+            canvas={canvasRef}
+            tick={s.tick}
+            date={dateLabel(s.tick)}
+            caption={`${s.firms[0]!.name} · ${money(firm.cash)} · ${firm.live.loadMW.toFixed(0)} MW load · ${townLabel(townSize(s))}`}
+            title={s.firms[0]!.name}
+          />
+          <button
+            class={`btn small ${isMuted() ? 'muted-on' : ''}`}
+            aria-pressed={isMuted()}
+            onClick={() => { setMuted(!isMuted()); force((n) => n + 1); }}
+            aria-label={isMuted() ? 'Unmute all sound' : 'Mute all sound (music and effects)'}
+            title={isMuted() ? 'Sound is off. Click to turn music and effects back on' : 'Mute music and effects'}
+            data-testid="mute"
+          >
             {isMuted() ? '🔇' : '🔊'}
           </button>
           <button
             class={`btn small ${isMusicOn() ? 'on' : ''}`}
             aria-pressed={isMusicOn()}
             onClick={() => {
-              setMusic(!isMusicOn());
+              const on = !isMusicOn();
+              if (on && isMuted()) setMuted(false);
+              setMusic(on);
               localStorage.setItem('plt.music', isMusicOn() ? '1' : '0');
               force((n) => n + 1);
             }}
@@ -485,7 +529,9 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
             </button>
             {showList && (
               <div class="panel playlist" role="listbox" aria-label="Soundtrack" data-testid="playlist">
-                <h3>Soundtrack</h3>
+                <h3>
+                  Soundtrack <span class="pl-count">{TRACKS.length} tracks</span>
+                </h3>
                 <label class="row music-vol">
                   <span class="dim">Music volume</span>
                   <input
@@ -497,13 +543,14 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
                     aria-label="Music volume"
                     data-testid="music-volume"
                     onInput={(e) => {
+                      if (isMuted()) setMuted(false);
                       setMusicVolume(Number((e.target as HTMLInputElement).value) / 100);
                       force((n) => n + 1);
                     }}
                   />
                   <span class="num">{Math.round(musicVolume() * 100)}%</span>
                 </label>
-                <ol>
+                <ol ref={plRef}>
                   {TRACKS.map((t, i) => {
                     const cur = isMusicOn() && i === currentTrackIndex();
                     return (
@@ -552,19 +599,23 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
                 ✕
               </button>
             )}
-            <Advisor state={s} onOpen={(id) => { toggleWin(id); if (small) setAdvisorOpen(false); }} />
+            <Advisor state={s} game={game} onOpen={(id) => { toggleWin(id); if (small) setAdvisorOpen(false); }} />
           </div>
         )}
         {hint && !cat && game.tool.kind !== 'inspect' && <div class="panel">{hint}</div>}
       </aside>
 
-      {tut && (
-        <div class="tutorial" role="status" data-testid="tutorial">
-          <b>
-            Step {tut.index + 1} of {TUTORIAL.length}: {tut.title}
-          </b>
-          <span>{tut.text}</span>
-        </div>
+      {coachOn && (
+        <Coach
+          game={game}
+          state={s}
+          openWins={open}
+          openWin={(id) => {
+            if (!open.includes(id as WinId)) toggleWin(id as WinId);
+          }}
+          centerOn={(x, y) => rRef.current?.centerOn(x, y)}
+          onFinish={props.onMenu}
+        />
       )}
 
       <div class="toasts" role="log" aria-live="polite">
@@ -692,6 +743,26 @@ function Palette(props: { state: GameState; cat: string; tool: Tool; hint: strin
 
 const STATE_LABEL: Record<number, string> = { [BState.Permit]: 'Permitting', [BState.Build]: 'Under construction', [BState.On]: 'Operating', [BState.Off]: 'Switched off', [BState.Broken]: 'Damaged, under repair' };
 
+function ProblemBox(props: { state: GameState; b: Building; game: Game }) {
+  const [msg, setMsg] = useState('');
+  const dx = diagnose(props.state, props.b);
+  if (!dx) return msg ? <div class="note">{msg}</div> : null;
+  return (
+    <div class="note warn problem" data-testid="problem">
+      <b>⚠ {dx.title}</b>
+      <div style={{ margin: '3px 0 6px' }}>{dx.detail}</div>
+      <div class="col" style={{ gap: '4px' }}>
+        {dx.fixes.map((f) => (
+          <button key={f.label} class="btn small primary" data-testid={f.testid} onClick={() => setMsg(f.run(props.game))}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+      {msg && <div class="dim" style={{ marginTop: '4px' }}>{msg}</div>}
+    </div>
+  );
+}
+
 function BuildingPanel(props: { state: GameState; b: Building; game: Game; onLearn: (id: string) => void; onClose: () => void }) {
   const { state: s, b, game } = props;
   const def = bdef(b.type);
@@ -711,6 +782,7 @@ function BuildingPanel(props: { state: GameState; b: Building; game: Game; onLea
         <i class="swatch" style={{ background: owner.color }} />
         {owner.name} · parcel {p ? parcelName(p) : '?'}
       </div>
+      <ProblemBox state={s} b={b} game={game} />
       <p style={{ margin: '6px 0' }}>{def.blurb}</p>
       <dl class="kv">
         <dt>Status</dt>
@@ -927,11 +999,11 @@ export function adviceFor(s: GameState): { who: string; text: string; win?: WinI
   return out.slice(0, 3);
 }
 
-function Advisor(props: { state: GameState; onOpen: (id: WinId) => void }) {
+function Advisor(props: { state: GameState; game: Game; onOpen: (id: WinId) => void }) {
   const tips = useMemo(() => adviceFor(props.state), [Math.floor(props.state.tick / 6)]);
   return (
-    <div class="panel" aria-label="Advisors">
-      <h3>Advisors</h3>
+    <div class="panel" aria-label="Chief of Staff">
+      <h3>Chief of Staff</h3>
       {tips.map((t) => (
         <p key={t.text} style={{ margin: '6px 0' }}>
           <b>{t.who}:</b> {t.text}{' '}
@@ -942,27 +1014,8 @@ function Advisor(props: { state: GameState; onOpen: (id: WinId) => void }) {
           )}
         </p>
       ))}
-      <AskAdvisor state={props.state} />
+      <AskAdvisor state={props.state} game={props.game} onOpen={(id) => props.onOpen(id as WinId)} />
     </div>
   );
 }
 
-// ---------------------------------------------------------------- tutorial
-
-const TUTORIAL: { title: string; text: string; done: (s: GameState, speed: number) => boolean }[] = [
-  { title: 'Buy powered land', text: 'Click any parcel on the map (or open Land) and buy it. Look for a big grid allotment: that is how much power the site may exchange with the grid.', done: (s) => s.parcels.some((p) => p.owner === 0) },
-  { title: 'Connect it', text: 'Open the Grid tools on the left and place a Substation on your parcel, touching the road.', done: (s) => s.buildings.some((b) => b.firm === 0 && b.type === 'substation') },
-  { title: 'Build something that earns', text: 'Open Compute and place an air-cooled Data hall next to the substation. Then add a cooling plant: halls turn every watt into heat.', done: (s) => s.buildings.some((b) => b.firm === 0 && !!bdef(b.type).hall) && s.buildings.some((b) => b.firm === 0 && !!bdef(b.type).cooling) },
-  { title: 'Let time run', text: 'Press Space or a speed button. Trucks bring materials, permits clear and construction finishes. The clock runs one game hour per tick.', done: (s, speed) => s.tick > 48 && speed >= 0 },
-  { title: 'Read the grid', text: 'Open Power (P). The dispatch chart stacks every source against demand; the last plant needed sets the price for everyone.', done: (s) => s.tick > 24 * 20 },
-  { title: 'Add your own power', text: 'Open Power tools and build a plant. Compare the cards: each source has an honest trade-off in cost, speed, emissions and reliability.', done: (s) => s.buildings.some((b) => b.firm === 0 && !!bdef(b.type).gen) },
-  { title: 'Research and trade', text: 'Pick a technology in Research (E). Every morning two dice are rolled: parcels with the matching token pay out, and a 7 draws an event. Then you are on your own: reach 3 victory points.', done: (s) => s.firms[0]!.researching !== null || s.firms[0]!.techs.length > 0 },
-];
-
-function tutorialStep(s: GameState, speed: number): { index: number; title: string; text: string } | null {
-  for (let i = 0; i < TUTORIAL.length; i++) {
-    const t = TUTORIAL[i]!;
-    if (!t.done(s, speed)) return { index: i, title: t.title, text: t.text };
-  }
-  return null;
-}

@@ -40,6 +40,11 @@ export const CAISO_API = {
   },
   /** Rows also carry the congestion, energy and loss components (MCC, MCE, MCL): only the total LMP is used. */
   lmpTypeTotal: 'LMP',
+  /**
+   * Western Energy Imbalance Market areas (Arizona, Nevada, the Pacific Northwest): 15-minute
+   * real-time prices at each area's load aggregation point. Verified live 2026-12-15.
+   */
+  realTime: { queryName: 'PRC_RTPD_LMP', marketRunId: 'RTPD', version: '3', lookbackMs: 6 * 3600_000 },
 } as const;
 
 const DAY_MS = 86_400_000;
@@ -89,6 +94,22 @@ export class CaisoProvider extends BaseProvider {
   readonly id = 'caiso';
 
   override async getWholesalePrice(region: RegionRef): Promise<DataPoint> {
+    if (region.iso !== 'CAISO' && region.rtNode) {
+      const rt = await this.realTime(region.rtNode);
+      const now = this.deps.now();
+      const started = rt.filter((i) => i.ms <= now);
+      const cur = started.length > 0 ? started[started.length - 1]! : rt[rt.length - 1]!;
+      return {
+        unit: '$/MWh',
+        source: `CAISO OASIS ${CAISO_API.realTime.queryName} (${region.rtNode}, Western EIM)`,
+        sourceUrl: CAISO_API.portalUrl,
+        isLive: true,
+        isStale: false,
+        note: '15-minute real-time price in the Western Energy Imbalance Market at this area’s load point',
+        value: cur.price,
+        asOf: new Date(cur.ms).toISOString(),
+      };
+    }
     const intervals = await this.intervals(region);
     const now = this.deps.now();
     // Day-ahead rows cover the whole trading day, including hours that have not started yet:
@@ -102,6 +123,7 @@ export class CaisoProvider extends BaseProvider {
     if (req.kind !== 'wholesale') throw this.unavailable('unsupported', 'CAISO serves wholesale prices only');
     const region = findRegion(this.deps.seed(), req.id);
     if (!region) throw this.unavailable('unsupported', 'unknown region');
+    if (region.iso !== 'CAISO') throw this.unavailable('unsupported', 'history is day-ahead CAISO only');
     const intervals = await this.intervals(region);
     const points = intervals.map((i) => ({ t: new Date(i.ms).toISOString(), value: i.price }));
     return { ...this.meta(region), value: points, asOf: points[points.length - 1]!.t };
@@ -116,6 +138,27 @@ export class CaisoProvider extends BaseProvider {
       isStale: false,
       note: 'day-ahead market hourly LMP (cleared the day before), not the real-time price',
     };
+  }
+
+  /** The last few hours of 15-minute real-time prices at a Western EIM node, oldest first. */
+  private realTime(node: string): Promise<Interval[]> {
+    const rt = CAISO_API.realTime;
+    const now = this.deps.now();
+    // Quarter-hour buckets keep the shared download (and OASIS's rate limit) to one per 15 minutes.
+    const end = Math.floor(now / 900_000) * 900_000 + 900_000;
+    return this.memo.get(`rt:${node}:${end}`, async () => {
+      const url = new URL(CAISO_API.endpoint);
+      const q = url.searchParams;
+      q.set('queryname', rt.queryName);
+      q.set('market_run_id', rt.marketRunId);
+      q.set('node', node);
+      q.set('startdatetime', oasisDateTime(end - rt.lookbackMs));
+      q.set('enddatetime', oasisDateTime(end));
+      q.set('version', rt.version);
+      q.set('resultformat', CAISO_API.resultFormat);
+      const zip = await requestBytes(this.id, this.http, url.toString());
+      return this.parse(zip, node);
+    });
   }
 
   /** The day's LMP intervals for the region's node, oldest first. */

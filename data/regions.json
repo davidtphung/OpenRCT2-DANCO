@@ -81,7 +81,7 @@
       "parcelTypes": { "plains": 4, "basin": 4, "flats": 2, "mesa": 1, "river": 1 }
     },
     {
-      "id": "arizona",
+      "id": "arizona", "caisoRtNode": "ELAP_AZPS-APND",
       "name": "Arizona",
       "state": "AZ",
       "stateName": "Arizona",
@@ -219,7 +219,7 @@
       "yieldOverrides": { "mesa": "rareEarths" }
     },
     {
-      "id": "oregon",
+      "id": "oregon", "caisoRtNode": "ELAP_PACW-APND",
       "name": "Oregon",
       "state": "OR",
       "stateName": "Oregon",
@@ -287,7 +287,7 @@
       "parcelTypes": { "plains": 5, "seam": 2, "basin": 2, "river": 1 }
     },
     {
-      "id": "nevada",
+      "id": "nevada", "caisoRtNode": "ELAP_NEVP-APND",
       "name": "Nevada",
       "state": "NV",
       "stateName": "Nevada",
@@ -321,7 +321,7 @@
       "parcelTypes": { "playa": 3, "ridge": 3, "hotspring": 3, "flats": 3 }
     },
     {
-      "id": "washington",
+      "id": "washington", "caisoRtNode": "ELAP_PSEI-APND",
       "name": "Washington",
       "state": "WA",
       "stateName": "Washington",

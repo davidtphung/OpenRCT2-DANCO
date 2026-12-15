@@ -36,7 +36,8 @@ MARKET ROLL AND EVENTS
 - Events (heat waves, storms, outages, protests, price shocks) change demand, output, prices or damage sites. In Real-World Mode, live weather alerts can start the game with an event in effect.
 
 TOWN, OPINION AND FOOTPRINT
-- Public opinion of your firm comes from jobs you provide, community projects and parks, your clean share, pollution and noise near town, blackouts blamed on industry, unease about reactors, and your share of a high footprint.
+- Town services (Town tools): Fire station, Hospital, Water treatment plant, School, Community center and library, Electric bus depot. Each raises public opinion and speeds town growth; fire stations cut storm/fire/flood damage to your sites by about 30%, water treatment cuts pollution complaints by a quarter, schools speed research a little. All six give a bonus.
+- Public opinion of your firm comes from jobs you provide, community projects and parks, town services you run, your clean share, pollution and noise near town, blackouts blamed on industry, unease about reactors, and your share of a high footprint.
 - The town starts as a village and grows with reliable power, jobs and goodwill; its electricity demand grows with it.
 - The Global Footprint is shared by every firm. If it stays critical too long the game ends in catastrophe. The carbon price rises with the footprint.
 

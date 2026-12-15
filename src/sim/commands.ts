@@ -5,7 +5,8 @@
 // to hook in.
 
 import { doBid, doBuild, doDemolish, doInterconnect, doRoad, doSellParcel, doToggle, doUndo } from './build';
-import { doCommunity } from './community';
+import { doCommunity, doWaterDeal } from './community';
+import { doRush } from './build';
 import { TECH, scenario as scenarioOf } from './data';
 import { derived } from './derived';
 import { doLoan } from './economy';
@@ -110,6 +111,10 @@ function run(state: GameState, cmd: Command): CmdResult {
       state.flags.redoing = 0;
       return r.ok ? { ...r, msg: `Redo: ${r.msg}` } : r;
     }
+    case 'rush':
+      return doRush(state, cmd.firm, cmd.uid);
+    case 'waterDeal':
+      return doWaterDeal(state, cmd.firm, cmd.qtyDay, cmd.months);
     case 'tutorial':
       state.tutorialStep = cmd.step;
       return { ok: true, msg: '' };

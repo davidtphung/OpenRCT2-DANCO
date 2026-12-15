@@ -56,6 +56,16 @@ export interface BuildingDef {
   nuclear?: { wastePerMWh: number; decomShare: number; poolCapacity: number };
   drilling?: { baseSuccess: number; perHeat: number; lossShare: number };
   heliumSaving?: number;
+  /** Direct air capture: tCO2 removed per day at full output, and the extra $/t paid for removal credits. */
+  capture?: number;
+  removalPremium?: number;
+  /** Desalination: fresh water produced per day at full output, acre-feet. */
+  desal?: number;
+  /** Civic buildings: the town service provided, extra town growth, and side benefits. */
+  service?: 'fire' | 'health' | 'water' | 'education' | 'civic' | 'transit';
+  growth?: number;
+  damageCut?: number;
+  pollutionCut?: number;
   requires?: { tech?: string; river?: boolean; heat?: number; heatWithEgs?: number; yield?: string[] };
   pollution?: number;
   nuisance?: number;
@@ -702,7 +712,9 @@ export type Command =
   | { t: 'community'; firm: number; amount: number }
   | { t: 'undo'; firm: number }
   | { t: 'redo'; firm: number }
-  | { t: 'tutorial'; step: number };
+  | { t: 'tutorial'; step: number }
+  | { t: 'waterDeal'; firm: number; qtyDay: number; months: number }
+  | { t: 'rush'; firm: number; uid: number };
 
 export interface CmdResult {
   ok: boolean;

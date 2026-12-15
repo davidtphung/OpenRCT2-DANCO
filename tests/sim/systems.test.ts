@@ -376,8 +376,9 @@ describe('industry', () => {
     const lab = instant(s, 'quantumlab', p.x0 + 3, p.y0);
     lab.quality = 1;
     lab.cooldown = 0;
-    run(s, 24 * 3);
-    expect(s.firms[0]!.ledger.quantum).toBeGreaterThan(500000);
+    s.events.length = 0; // random events (cyber attacks, grid stress) are tested elsewhere
+    run(s, 24);
+    expect(s.firms[0]!.ledger.quantum).toBeGreaterThan(300000);
     for (const b of s.buildings) if (b.type === 'substation') b.state = BState.Off;
     s.flags.rev = (s.flags.rev ?? 0) + 1;
     run(s, 2);

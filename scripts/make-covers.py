@@ -196,9 +196,12 @@ def ost_back():
     y = 180 + lg.height + 50
     text(img, (270, y), 'ORIGINAL GAME SOUNDTRACK', 40, fill=(255, 210, 90), weight='ExtraBold')
     y += 80
-    for i, t in enumerate(tracks()):
-        text(img, (270, y), f'{i + 1:>2}.  {t}', 40, weight='SemiBold', shadow=False)
-        y += 57
+    ts = tracks()
+    # One column, rows sized to fit every track above the credits.
+    step = min(57, int((h - 290 - y) / len(ts)))
+    size = min(40, int(step * 0.74))
+    for i, t in enumerate(ts):
+        text(img, (270, y + i * step), f'{i + 1:>2}.  {t}', size, weight='SemiBold', shadow=False)
     text(img, (270, h - 250), 'Published by NLT143 RESEARCH. Created by David T Phung.', 30, weight='Medium', shadow=False)
     text(img, (270, h - 205), 'Original music for Powered Land Tycoon. poweredlandtycoon.com', 30, weight='Medium', shadow=False)
     # spines

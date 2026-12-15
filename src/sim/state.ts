@@ -16,13 +16,24 @@ import { initMarket, refreshPrices } from './market';
 import { makeRng, shuffle } from './rng';
 import type { Firm, FirmLive, GameConfig, GameState, MarketBaseline, RegionDef } from './types';
 import { computeVp } from './victory';
-import { combineFx, seasonOf } from './weather';
+import { combineFx, fmtTemp, fmtTempDelta, seasonOf } from './weather';
 
 export const STATE_VERSION = 1;
 
 export function emptyLive(): FirmLive {
   return { loadMW: 0, genMW: 0, importMW: 0, exportMW: 0, shedMW: 0, curtailedMW: 0, gridCapMW: 0, itMW: 0, heatMW: 0, coolMW: 0, pue: 0, waterUse: 0, waterRights: 0, emissionsHour: 0, workers: 0, coolShort: 0 };
 }
+
+/**
+ * What each kind of rival keeps in its warehouse at the start, so there is something to trade from
+ * day one (worth roughly $6-12M each at base prices). The player starts with cash only.
+ */
+const RIVAL_STOCK: Record<string, Record<string, number>> = {
+  fossil: { gas: 900000, coal: 30000, oil: 20000, steel: 3000, carbon: 40000 },
+  nuclear: { uranium: 60000, steel: 3500, copper: 250, helium: 2000, water: 2000 },
+  renewables: { silicon: 300000, aluminum: 900, rareEarths: 30000, copper: 300, carbon: 60000, batteries: 20 },
+  opportunist: { copper: 400, lithium: 250, racks: 40, components: 50, steel: 2000, gpu: 400000 },
+};
 
 function makeFirm(id: number, n: number, opts: { defId: string; name: string; short: string; color: string; personality: string; isPlayer: boolean; cash: number; techs: string[] }): Firm {
   return {
@@ -36,7 +47,7 @@ function makeFirm(id: number, n: number, opts: { defId: string; name: string; sh
     alive: true,
     cash: opts.cash,
     loan: 0,
-    inv: {},
+    inv: opts.isPlayer ? {} : { ...(RIVAL_STOCK[opts.personality] ?? RIVAL_STOCK['opportunist']) },
     techs: [...opts.techs],
     researching: null,
     researchPts: 0,
@@ -66,7 +77,7 @@ function makeFirm(id: number, n: number, opts: { defId: string; name: string; sh
     dcTemp: 24,
     dcTripped: false,
     ups: 0,
-    keep: {},
+    keep: opts.isPlayer ? {} : { ...(RIVAL_STOCK[opts.personality] ?? RIVAL_STOCK['opportunist']) },
     ai: opts.isPlayer ? null : { nextThinkDay: 0, plantIdx: 0, wantParcel: -1, hallsBuilt: 0 },
     live: emptyLive(),
   };
@@ -184,7 +195,7 @@ export function newGame(cfg: GameConfig): GameState {
     const normal = reg.climate.meanC + reg.climate.seasonalAmpC * seasonOf(0);
     state.weather.tempNoise = Math.max(-15, Math.min(15, cond.tempC - normal));
     const d = state.weather.tempNoise;
-    logEvent(state, 'event', `Live weather: the National Weather Service has ${reg.name} at ${cond.tempC.toFixed(0)}°C (${cond.tempLabel || 'now'}), ${Math.abs(d).toFixed(0)}°C ${d >= 0 ? 'warmer' : 'colder'} than normal for the season. Demand and plant output start from today's real weather.`, { learn: EVENT[d >= 0 ? 'heat-wave' : 'winter-storm']?.learn });
+    logEvent(state, 'event', `Live weather: the National Weather Service has ${reg.name} at ${fmtTemp(cond.tempC)} (${cond.tempLabel || 'now'}), ${fmtTempDelta(d)} ${d >= 0 ? 'warmer' : 'colder'} than normal for the season. Demand and plant output start from today's real weather.`, { learn: EVENT[d >= 0 ? 'heat-wave' : 'winter-storm']?.learn });
   }
   if (cond?.nuclearOutagePct !== undefined && Number.isFinite(cond.nuclearOutagePct)) {
     state.flags['liveNuclearOutagePct'] = Math.max(0, Math.min(60, cond.nuclearOutagePct));

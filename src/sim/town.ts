@@ -6,6 +6,7 @@
 
 import { BState, type GameState } from './types';
 import { bdef, BAL } from './data';
+import { derived } from './derived';
 import { levelOf } from './level';
 import { logEvent } from './log';
 
@@ -54,7 +55,8 @@ export function stepTownDaily(state: GameState): void {
   const jobsF = Math.min(1.6, 0.35 + jobs * 0.05);
   const opF = Math.max(0.3, Math.min(1.4, opinion / 55));
   const footF = state.footprint.value >= BAL.footprint.elevated ? 0.4 : 1;
-  const rate = 0.0016 * jobsF * opF * footF * levelOf(state).townGrowth;
+  const civicF = 1 + Math.min(0.5, derived(state).reduce((a, d) => a + d.civicGrowth, 0));
+  const rate = 0.0016 * jobsF * opF * footF * civicF * levelOf(state).townGrowth;
   t.size = Math.min(TOWN_MAX, t.size + rate * (1 - t.size / (TOWN_MAX + 0.1)));
   const next = MILESTONES[t.milestone];
   if (next && t.size >= next[0]) {

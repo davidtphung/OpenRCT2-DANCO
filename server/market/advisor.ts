@@ -79,10 +79,24 @@ export async function askAdvisor(
   if (!key) throw new AdvisorError(503, 'not-configured');
   const question = typeof input.question === 'string' ? input.question.trim().slice(0, 600) : '';
   if (question.length < 2) throw new AdvisorError(400, 'Ask a question.');
-  const context = typeof input.context === 'string' ? input.context.slice(0, 6000) : '';
+  const context = typeof input.context === 'string' ? input.context.slice(0, 9500) : '';
   rateLimit(ip, now);
 
-  const system = `You are the in-game advisor for Powered Land Tycoon, an educational energy and city-building tycoon game. Answer the player's question about THIS game: be concrete, friendly and brief (at most about 120 words, short paragraphs or 2-5 bullet points). Use the rules below as the source of truth; if they do not cover something, say you are not sure and point to the in-game window that shows it (Land, Power, Finance, Market, Trade, Research, Ops, Town, Goals, Learn). Use the player's game summary to tailor advice. Never invent game features. This is an educational simulation, not financial advice.\n\n${RULES_PRIMER}\n\nLEARN GUIDE (concepts in the game):\n${codexDigest()}`;
+  const system = `You are the player's Chief of Staff in Powered Land Tycoon, an educational energy and city-building tycoon game: a sharp, numerate operator who runs the numbers on the business, construction timelines, contracts, live markets and the town, and tells the CEO what to do next. Answer about THIS game only.
+
+HOW TO ANSWER
+- Lead with the answer or recommendation in one sentence, then the math, then at most 2 next steps.
+- Do the math explicitly with the numbers in MY GAME RIGHT NOW (briefing, memos, prices): show each step on its own line, e.g. "Revenue: 12 MW x 85% x 1,000 kW x $195/kW-month x 12 = $23.9M/yr". Round sensibly; use $k/$M/$B.
+- Use only numbers given to you or derived from them. If a number is missing, say which window shows it (Land, Power, Finance, Market, Trade, Research, Ops, Town, Goals, Learn) instead of inventing it.
+- Game facts: a game year is 360 days and 8,640 hours; a month is 30 days. Payback = all-in cost / yearly net cash. NPV discounts at the game's loan rate. Permits come before construction; public opinion and the region change permit time.
+- Timelines: online date = today + permit days + construction days. Contracts: value = (market price - contract price) x volume x time.
+- You can act: if the CEO gives an order (build, buy, research, speed, contracts, loans), say what you will do and why, then add the ACTIONS line exactly as described in the ACTION VERBS section of MY GAME RIGHT NOW. The CEO approves before anything runs.
+- Keep it under about 180 words. Short lines or bullets. No tables wider than 3 columns. Educational simulation, not financial advice.
+
+${RULES_PRIMER}
+
+LEARN GUIDE (concepts in the game):
+${codexDigest()}`;
   const user = `${context ? `MY GAME RIGHT NOW:\n${context}\n\n` : ''}QUESTION: ${question}`;
 
   const preferred = env['OPENROUTER_MODEL']?.trim();
@@ -105,7 +119,7 @@ export async function askAdvisor(
         body: JSON.stringify({
           model,
           temperature: 0.3,
-          max_tokens: 500,
+          max_tokens: 700,
           messages: [
             { role: 'system', content: system },
             { role: 'user', content: user },
@@ -118,7 +132,7 @@ export async function askAdvisor(
       }
       const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
       const answer = body.choices?.[0]?.message?.content?.trim();
-      if (answer) return { answer: answer.slice(0, 2400), model };
+      if (answer) return { answer: answer.slice(0, 3200), model };
       last = 'empty answer';
     } catch (err) {
       last = err instanceof Error && err.name === 'AbortError' ? 'timeout' : 'network error';
