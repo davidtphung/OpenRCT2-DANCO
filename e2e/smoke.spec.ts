@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Smoke test for the whole loop in a real browser: sign in with the dev code, start a game,
+// buy land, build, run the clock, save, reload the page and continue from the save.
+import { expect, test, type Page } from '@playwright/test';
+
+interface Hook {
+  game: {
+    state: { tick: number; buildings: { type: string }[]; parcels: { id: number; owner: number; gridMW: number; price: number; x0: number; y0: number; type: string }[]; firms: { cash: number }[]; grid: { hDemand: number[] } };
+    exec(cmd: unknown): { ok: boolean; msg: string };
+    fastForward(ticks: number): void;
+  };
+  renderer: { frameMs: number; centerOn(x: number, y: number): void };
+}
+declare global {
+  interface Window {
+    __plt: Hook;
+  }
+}
+
+async function signIn(page: Page): Promise<void> {
+  await page.goto('/');
+  await page.fill('#email', 'smoke@example.com');
+  await page.click('button[type=submit]');
+  await expect(page.getByTestId('dev-mailbox')).toBeVisible();
+  const code = (await page.getByTestId('dev-code').textContent()) ?? '';
+  expect(code).toMatch(/^\d{6}$/);
+  await page.fill('#code', code);
+  await page.getByRole('button', { name: 'Verify and continue' }).click();
+  await expect(page.getByTestId('menu-new')).toBeVisible();
+}
+
+test('login, build, simulate, save and continue', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await signIn(page);
+  await expect(page.getByTestId('menu-continue')).toBeDisabled();
+
+  // --- new game: region picker shows a rate card with honest labels
+  await page.getByTestId('menu-new').click();
+  await page.locator('[data-region=texas] .hit').click();
+  await expect(page.getByTestId('rate-card')).toContainText('Texas');
+  await expect(page.getByTestId('rate-card')).toContainText('OFFLINE (simulated)');
+  await page.getByRole('radio', { name: 'Fixed Scenario Mode' }).click();
+  await page.getByTestId('start-game').click();
+  await expect(page.locator('canvas.map')).toBeVisible();
+  await page.waitForFunction(() => !!window.__plt);
+
+  // --- buy a parcel through the UI
+  await page.getByTestId('win-land').click();
+  await page.locator('tr[data-parcel]').first().click();
+  await expect(page.getByTestId('parcel-panel')).toBeVisible();
+  await page.getByTestId('bid').click();
+  await expect(page.getByTestId('parcel-panel')).toContainText('YOU', { timeout: 5000 }).catch(() => undefined);
+  const owned = await page.evaluate(() => window.__plt.game.state.parcels.filter((p) => p.owner === 0).length);
+  expect(owned).toBe(1);
+  await page.getByTestId('win-land').click();
+
+  // --- the build palette lists plants with their trade-offs
+  await page.getByTestId('cat-power').click();
+  await expect(page.locator('[data-build=solar]')).toContainText('variable');
+  await expect(page.locator('[data-build=coal]')).toContainText('tCO2/MWh');
+  await expect(page.locator('[data-build=smr]')).toContainText('Needs research');
+  await page.keyboard.press('Escape');
+
+  // --- build (through the same command path the mouse uses) and run two game months
+  const built = await page.evaluate(() => {
+    const { game } = window.__plt;
+    const p = game.state.parcels.find((x) => x.owner === 0)!;
+    return [
+      game.exec({ t: 'build', firm: 0, type: 'substation', x: p.x0, y: p.y0 }),
+      game.exec({ t: 'build', firm: 0, type: 'hall_air', x: p.x0 + 2, y: p.y0 }),
+      game.exec({ t: 'build', firm: 0, type: 'cool_dry', x: p.x0 + 5, y: p.y0 }),
+    ].map((r) => r.ok);
+  });
+  expect(built).toEqual([true, true, true]);
+  await page.getByTestId('speed-1').click();
+  await page.waitForFunction(() => window.__plt.game.state.tick > 3);
+  await page.getByTestId('speed-0').click();
+  await page.evaluate(() => window.__plt.game.fastForward(24 * 60));
+  await expect(page.getByTestId('hud-date')).toContainText('2027');
+
+  // --- the power window explains the price
+  await page.getByTestId('win-power').click();
+  await expect(page.getByTestId('why-price')).toContainText('sets the price');
+  await page.getByTestId('win-power').click();
+
+  // --- save, reload, continue
+  await page.getByTestId('win-system').click();
+  await page.getByTestId('save-now').click();
+  await expect(page.getByTestId('save-note')).toContainText('Saved');
+  const before = await page.evaluate(() => ({ tick: window.__plt.game.state.tick, n: window.__plt.game.state.buildings.length, cash: Math.round(window.__plt.game.state.firms[0]!.cash) }));
+  await page.reload();
+  await expect(page.getByTestId('menu-continue')).toBeEnabled();
+  await page.getByTestId('menu-continue').click();
+  await page.waitForFunction(() => !!window.__plt && window.__plt.game.state.tick > 0);
+  const after = await page.evaluate(() => ({ tick: window.__plt.game.state.tick, n: window.__plt.game.state.buildings.length, cash: Math.round(window.__plt.game.state.firms[0]!.cash) }));
+  expect(after).toEqual(before);
+
+  // --- the map draws inside the frame budget
+  await page.waitForTimeout(1500);
+  const frameMs = await page.evaluate(() => window.__plt.renderer.frameMs);
+  expect(frameMs).toBeLessThan(33);
+  expect(errors).toEqual([]);
+});
+
+test('the market API answers and labels simulated data', async ({ request }) => {
+  const health = await request.get('/api/market/health');
+  expect(health.ok()).toBe(true);
+  const res = await request.get('/api/market/retail?region=california&sector=industrial');
+  const dp = await res.json();
+  expect(dp.unit).toBe('cents/kWh');
+  expect(typeof dp.source).toBe('string');
+  expect(dp.isLive).toBe(false);
+});

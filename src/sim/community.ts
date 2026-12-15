@@ -120,7 +120,7 @@ export function opinionParts(state: GameState, firmId: number): OpinionParts {
     const dirt = (def.pollution ?? 0) + (def.nuisance ?? 0) * 0.3;
     if (dirt <= 0) continue;
     const dist = Math.hypot(b.x - cx, b.y - cy);
-    const near = 1 / (1 + (dist / 9) * (dist / 9));
+    const near = 1 / (1 + (dist / 12) * (dist / 12));
     exposure += dirt * near * Math.max(0.2, Math.abs(b.eff));
   }
   const totalEmissions = state.firms.reduce((s, f) => s + f.stats.emissionsT, 0);
@@ -131,7 +131,7 @@ export function opinionParts(state: GameState, firmId: number): OpinionParts {
     jobs: Math.min(12, d.workers / 60),
     community: Math.min(22, firm.communitySpend * 1.5 + d.parks * 0.6),
     clean: totalMW > 0 ? 6 * (d.cleanMW / totalMW) : 0,
-    pollution: -Math.min(32, exposure * 1.6),
+    pollution: -Math.min(40, exposure * 5),
     blackouts: -Math.min(28, state.grid.townOutageHours * 0.8 * Math.min(1, 0.25 + firm.live.importMW / Math.max(50, state.grid.demandMW * 0.25))),
     nuclear: nuclear ? -Math.max(0, 14 * (1 - reg.nuclearClimate) - d.fx.nuclearTrust) : 0,
     footprint: state.footprint.value > BAL.footprint.elevated ? -(state.footprint.value - BAL.footprint.elevated) * 0.5 * (0.3 + share) : 0,

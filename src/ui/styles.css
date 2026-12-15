@@ -87,9 +87,11 @@ tr.click:hover td { background: rgba(255, 255, 255, 0.05); }
 .usmap { width: 100%; height: auto; background: #173040; border-radius: 12px; border: 1px solid var(--line); }
 .usmap .land { fill: #2f5568; stroke: #4c7a91; stroke-width: 1.5; }
 .usmap .pin { cursor: pointer; }
-.usmap .pin circle { fill: var(--accent); stroke: #2b2200; stroke-width: 1.5; }
-.usmap .pin.sel circle { fill: #fff; stroke: var(--accent); stroke-width: 4; }
-.usmap .pin text { fill: var(--ink); font-size: 13px; font-weight: 700; paint-order: stroke; stroke: #0d1a22; stroke-width: 3px; }
+.usmap .pin .hit { fill: transparent; }
+.usmap .pin .dot { fill: var(--accent); stroke: #2b2200; stroke-width: 1.5; }
+.usmap .pin:hover .dot { fill: #fff; }
+.usmap .pin.sel .dot { fill: #fff; stroke: var(--accent); stroke-width: 4; }
+.usmap .pin text { pointer-events: none; fill: var(--ink); font-size: 13px; font-weight: 700; paint-order: stroke; stroke: #0d1a22; stroke-width: 3px; }
 .mixbar { display: flex; height: 16px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
 .mixbar i { display: block; height: 100%; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.82em; color: var(--ink-2); }

@@ -61,6 +61,7 @@ function makeFirm(id: number, n: number, opts: { defId: string; name: string; sh
     negCashDays: 0,
     dcTemp: 24,
     dcTripped: false,
+    ups: 0,
     keep: {},
     ai: opts.isPlayer ? null : { nextThinkDay: 0, plantIdx: 0, wantParcel: -1, hallsBuilt: 0 },
     live: emptyLive(),

@@ -125,8 +125,9 @@ export class Game {
   }
 
   toast(kind: Toast['kind'], text: string, extra: Partial<Toast> = {}): void {
+    if (this.toasts.some((t) => t.text === text)) return;
     this.toasts.push({ id: this.toastId++, kind, text, ...extra });
-    if (this.toasts.length > 5) this.toasts.shift();
+    if (this.toasts.length > 3) this.toasts.shift();
     const id = this.toastId - 1;
     window.setTimeout(() => {
       this.toasts = this.toasts.filter((t) => t.id !== id);

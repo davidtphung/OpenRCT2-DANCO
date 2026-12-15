@@ -45,10 +45,10 @@ function bestOpenParcel(state: GameState, firm: Firm, def: RivalDef): Parcel | u
   return best;
 }
 
-function findSpot(state: GameState, firm: Firm, type: string): { x: number; y: number } | undefined {
+function findSpot(state: GameState, firm: Firm, type: string, only?: (p: Parcel) => boolean): { x: number; y: number } | undefined {
   const def = bdef(type);
   const fuel = def.gen?.fuel;
-  const parcels = ownedParcels(state, firm.id).sort((a, b) => {
+  const parcels = ownedParcels(state, firm.id).filter((p) => !only || only(p)).sort((a, b) => {
     const key = (p: Parcel) => (fuel === 'solar' ? p.solar : fuel === 'wind' ? p.wind : fuel === 'geothermal' ? p.heat : fuel === 'hydro' ? (p.river ? 1 : 0) : p.gridMW / 300);
     return key(b) - key(a);
   });
@@ -69,7 +69,7 @@ function findSpot(state: GameState, firm: Firm, type: string): { x: number; y: n
 
 type TryResult = 'built' | 'no-space' | 'no';
 
-function tryBuild(state: GameState, firm: Firm, type: string): TryResult {
+function tryBuild(state: GameState, firm: Firm, type: string, only?: (p: Parcel) => boolean): TryResult {
   const def = BDEF[type];
   if (!def) return 'no';
   const scen = scenarioOf(state.cfg.scenarioId);
@@ -84,7 +84,7 @@ function tryBuild(state: GameState, firm: Firm, type: string): TryResult {
     if (firm.cash - reserve + room < rough) return 'no';
     doLoan(state, firm.id, rough - (firm.cash - reserve));
   }
-  const spot = findSpot(state, firm, type);
+  const spot = findSpot(state, firm, type, only);
   if (!spot) return 'no-space';
   return doBuild(state, firm.id, type, spot.x, spot.y).ok ? 'built' : 'no';
 }
@@ -190,7 +190,7 @@ function think(state: GameState, firm: Firm, def: RivalDef): void {
   }
   // A new parcel needs its own substation before its interconnection can be used.
   if (mine.length > pl.substations.size && pl.freeTiles > 30 && d.gridCap < pl.loadMW + 60) {
-    if (note(tryBuild(state, firm, 'substation'))) return;
+    if (tryBuild(state, firm, 'substation', (p) => !pl.substations.has(p.id)) === 'built') return;
   }
   // Grid capacity: ask for more when sites are being curtailed or shed.
   const firstParcel = mine[0]!;

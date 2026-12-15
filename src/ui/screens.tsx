@@ -281,7 +281,7 @@ export function UsMap(props: { selected: string; onSelect: (id: string) => void 
       {REGIONS.map((r) => {
         const [x, y] = project(r.lon, r.lat);
         const sel = r.id === props.selected;
-        const left = r.lon > -80 || r.id === 'ohio';
+        const left = r.id === 'ohio' || r.id === 'illinois';
         return (
           <g
             key={r.id}
@@ -296,7 +296,8 @@ export function UsMap(props: { selected: string; onSelect: (id: string) => void 
               if (e.key === 'Enter' || e.key === ' ') props.onSelect(r.id);
             }}
           >
-            <circle cx={x} cy={y} r={sel ? 9 : 7} />
+            <circle class="hit" cx={x} cy={y} r={18} />
+            <circle class="dot" cx={x} cy={y} r={sel ? 9 : 7} />
             <text x={x + (left ? -12 : 12)} y={y + 4} text-anchor={left ? 'end' : 'start'}>
               {r.name}
             </text>

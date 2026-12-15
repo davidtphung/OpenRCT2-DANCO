@@ -83,8 +83,19 @@ export function applyIndustry(state: GameState, f: number, ft: FirmTick, env: En
   const firm = state.firms[f]!;
   if (!firm.alive) return;
   const d = derived(state)[f]!;
-  const fCrit = ft.served[classIndex('critical')] ?? 1;
+  const gridCrit = ft.served[classIndex('critical')] ?? 1;
   const fCool = ft.served[classIndex('cooling')] ?? 1;
+  // Halls carry about two hours of battery (UPS) for their IT load. It rides through short
+  // dips but not long shortages, and it does not run the cooling plants.
+  const upsCap = (d.hallCap.air + d.hallCap.liquid + d.hallCap.gpu) * 2;
+  let fCrit = gridCrit;
+  if (gridCrit < 0.999 && ft.itMW > 0) {
+    const need = ft.itMW * 1.06 * (1 - gridCrit);
+    const use = Math.min(need, firm.ups);
+    firm.ups -= use;
+    fCrit = gridCrit + (need > 0 ? (use / need) * (1 - gridCrit) : 0);
+  } else firm.ups = Math.min(upsCap, firm.ups + upsCap * 0.25);
+  if (firm.ups > upsCap) firm.ups = upsCap;
   const cyber = env.fx.cyber[f] ?? 1;
   const live = firm.live;
 
@@ -170,7 +181,7 @@ export function applyIndustry(state: GameState, f: number, ft: FirmTick, env: En
   // --- quantum labs: any dip in critical power ruins coherence and starts a long cool-down
   for (const b of d.labs) {
     const q = bdef(b.type).quantum!;
-    if (fCrit < 0.999) {
+    if (gridCrit < 0.999) {
       if ((b.cooldown ?? 0) <= 0) logEvent(state, 'bad', `${firm.name}: a quantum lab lost power. Its refrigerators need ${q.cooldownDays} days to cool back down.`, { firm: f, x: b.x, y: b.y, learn: 'quantum-lab' });
       b.cooldown = q.cooldownDays;
     }

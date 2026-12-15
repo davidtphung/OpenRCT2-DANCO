@@ -26,6 +26,7 @@ import {
   parcelName,
   permitDaysFor,
   scenario as scenarioOf,
+  siteHazards,
   TECH,
   type Building,
   type BuildingDef,
@@ -751,6 +752,12 @@ function ParcelPanel(props: { state: GameState; p: Parcel; game: Game; onLearn: 
           </Term>
         </dt>
         <dd>{p.token ? `on a ${p.token}: ${p.yieldQty} ${c?.tradeUnit ?? ''} of ${c?.name ?? p.yield}` : 'no yield'}</dd>
+        {siteHazards(p.type).length > 0 && (
+          <>
+            <dt>Site hazards</dt>
+            <dd>{siteHazards(p.type).join(', ')}</dd>
+          </>
+        )}
         {p.river && (
           <>
             <dt>River</dt>

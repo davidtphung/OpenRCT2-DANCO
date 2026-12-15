@@ -72,6 +72,7 @@ export function permitDaysFor(state: GameState, firm: Firm, def: BuildingDef): n
     const trust = (derived(state)[firm.id]?.fx.nuclearTrust ?? 0) / 100;
     days *= Math.max(0.6, 1.6 - reg.nuclearClimate - trust);
   }
+  days *= combineFx(state).permitMult;
   return Math.max(1, Math.round(days));
 }
 
@@ -421,7 +422,7 @@ export function stepConstruction(state: GameState): void {
         changed = true;
       }
     } else if (b.state === BState.Build) {
-      if (b.days > 1 || (b.trucks ?? 0) === 0) b.days -= 1;
+      if (b.days > 1 || (b.trucks ?? 0) === 0) b.days -= fx.buildSlow;
       if (b.days <= 0 && (b.trucks ?? 0) === 0) {
         b.state = BState.On;
         b.days = 0;
@@ -450,6 +451,54 @@ export function stepConstruction(state: GameState): void {
     }
   }
   if (changed) touch(state);
+  stepProtests(state);
+}
+
+/**
+ * Protests: when the town has turned against a firm, residents blockade its most
+ * controversial construction site (reactors, fossil plants, mines and heavy industry
+ * first). Work stops until the blockade lifts. Community spending is the way out.
+ */
+function stepProtests(state: GameState): void {
+  for (const firm of state.firms) {
+    if (!firm.alive || firm.opinion >= 32) continue;
+    if (!chance(state.rng, 0.012 + (32 - firm.opinion) * 0.0015)) continue;
+    let target: Building | undefined;
+    let worst = 0;
+    for (const b of state.buildings) {
+      if (b.firm !== firm.id || (b.state !== BState.Permit && b.state !== BState.Build)) continue;
+      const def = bdef(b.type);
+      const heat = (def.pollution ?? 0) + (def.nuisance ?? 0) * 0.5 + (def.gen?.fuel === 'nuclear' ? 8 : 0) + 0.5;
+      if (heat > worst) {
+        worst = heat;
+        target = b;
+      }
+    }
+    if (!target) continue;
+    const delay = Math.round(12 + (32 - firm.opinion) * 0.8);
+    target.days += delay;
+    target.daysTotal += delay;
+    logEvent(
+      state,
+      firm.isPlayer ? 'bad' : 'info',
+      `Protest: residents blockaded ${firm.name}'s ${bdef(target.type).name} site. Work stops for ${delay} days. Public opinion of the firm is ${firm.opinion.toFixed(0)}; funding community projects and cutting pollution near town wins it back.`,
+      { firm: firm.id, x: target.x, y: target.y },
+    );
+  }
+}
+
+/** How exposed a parcel type is to a hazard, relative to average (1). Flood plains flood, forests burn. */
+export function siteExposure(parcelType: string, eventId: string): number {
+  if (eventId === 'flood' || eventId === 'hurricane') return parcelType === 'river' ? 2.2 : parcelType === 'plains' || parcelType === 'basin' ? 1 : 0.6;
+  if (eventId === 'wildfire') return parcelType === 'forest' ? 2.4 : parcelType === 'ridge' || parcelType === 'mesa' || parcelType === 'seam' ? 1.3 : parcelType === 'flats' || parcelType === 'playa' || parcelType === 'river' ? 0.4 : 1;
+  return 1;
+}
+
+export function siteHazards(parcelType: string): string[] {
+  const out: string[] = [];
+  if (siteExposure(parcelType, 'flood') > 1.5) out.push('flood-prone');
+  if (siteExposure(parcelType, 'wildfire') > 1.5) out.push('wildfire-prone');
+  return out;
 }
 
 // ------------------------------------------------------------------ land

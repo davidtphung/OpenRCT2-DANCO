@@ -3,7 +3,54 @@
 All notable changes to Powered Land Tycoon. Newest first. Each entry says what
 works, what is reduced or stubbed, and how to run it.
 
-## [Unreleased]
+## [0.1.0] - 2026-12-15
+
+First playable release. How to run: `npm install && npm run dev`. How to check:
+`npm run check` (435 unit tests) and `npm run e2e` (browser smoke test).
+
+### M10: polish, performance, tests
+- Works: 1000+ building performance test; Playwright smoke test (sign in, buy land, build, simulate, save, reload, continue; market API); README screenshots; CI workflow.
+- Reduced: tutorial covers seven steps; no music; agents are trucks only.
+
+### M9: mining, factories, quantum labs
+- Works: mines and gas wells tied to parcel resources, five factories (steel, components, batteries, racks, cryogenics), quantum labs with site quality and coherence loss on any power dip, helium recovery.
+- Reduced: little balancing; no freight network.
+
+### M8: education
+- Works: 60-entry Learn codex with glossary tooltips across the UI, every claim sourced or flagged simplified; post-game report with LCOE-style cost, emissions, land use and advice; three teacher labs; shareable seed links; print stylesheet.
+- Not verified: source URLs were written from memory and not link-checked.
+
+### M7: login and saves
+- Works in demo mode: passwordless code and magic link, autosave on a timer and at game over and tab hide, manual slots, schema migrations, JSON export/import, cloud sync with a keep-local / keep-cloud / keep-both prompt, fixed-scenario leaderboard.
+- Fixed: loading a save changed its state hash (a cache counter was bumped on load), which broke save-and-continue determinism. Found by `tests/sim/core.test.ts`.
+- Not verified: Supabase auth, tables, row-level security and the email function.
+
+### M6: USA regions
+- Works: eleven regions with illustrative seed data, region picker with a stylised map, rate card and "why is power priced this way here" notes.
+
+### M5: market roll, events, trading, rivals
+- Works: daily two-dice roll with parcel yields; 24 event cards (weather, hazards, price shocks, policy, supply chain); offers with counter-offers, embargo, alliance, footprint pact; four rival personalities that buy land, build, research and trade with the player.
+- Added from later briefs: site hazard exposure (river parcels flood, forests burn), protests that blockade unpopular firms' sites, policy cards (permitting reform, large-load tariff), supply-chain snarls that slow construction.
+- Fixed during probing: rivals built halls far ahead of power and blacked out the region; a rival with no free land never bought more; a rival spammed substations on one parcel; offer valuation ignored cash the rival was asked to pay.
+- Gap: rivals do not trade with each other.
+
+### M4: economy and finance
+- Works: monthly ledger that reconciles to the cent, loans against assets, property tax, bankruptcy after 60 days without cash or credit, decommissioning fund.
+
+### M3a to M3d: live energy and commodities layer
+- Works: `MarketDataProvider` interface; seeded, EIA, FRED, CAISO, ERCOT and PJM providers; TTL cache; live -> cache -> seeded chain; source, as-of and LIVE / DELAYED / OFFLINE on every value; Real-World and Fixed Scenario modes; commodity prices coupled to build cost, fuel cost and the wholesale price; contracts, futures-style positions, margin calls, supplier default.
+- Not verified: every live request and response format. No key was available and the sandbox could not reach the providers. Test fixtures are hand-written and labelled synthetic.
+
+### M3: energy mix and footprint
+- Works: eleven generation and storage types with visible trade-offs; drilling risk; nuclear licensing by regional climate and public opinion, used-fuel storage, decommissioning; shared Global Footprint with smog alerts, a rising carbon price and the catastrophe rule.
+
+### M2: grid simulation and dispatch chart
+- Works: hourly merit-order dispatch calibrated to the regional wholesale baseline, storage arbitrage, scarcity pricing, industry-first shedding, utility capacity planning with rate cases, 72-hour dispatch chart with a plain-language price explanation.
+- Tuned during probing: hall cooling shortfalls now throttle servers instead of tripping halls outright, halls carry a two-hour UPS, and the utility plans for interconnected load, which removed chronic region-wide blackouts.
+
+### M1: grid, build tools, camera
+- Works: deterministic map generation, isometric renderer with cached ground and depth-sorted sprites, pan and zoom on mouse, touch and keyboard, build palette with live costs, drag roads, bulldoze, undo/redo, materials trucks that gate construction.
+- Fixed after the first browser run: region-map labels blocked their neighbours' pins and click targets were too small.
 
 ### M0: audit, decision and scaffold
 - Audited the fork (`docs/AUDIT.md`): an unmodified OpenRCT2 snapshot with no

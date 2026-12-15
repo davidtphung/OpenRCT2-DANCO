@@ -491,7 +491,7 @@ export function stepGrid(state: GameState, env: Env, fts: FirmTick[]): void {
     const exp = Math.max(0, (gen[f] as number) - use);
     const ppaCover = firm.ppaUntilDay > env.day ? Math.min(imp, firm.ppaMW) : 0;
     const energy = ppaCover * firm.ppaPrice + (imp - ppaCover) * price;
-    const delivery = imp * g.deliveryAdder * tou;
+    const delivery = imp * (g.deliveryAdder * tou + (imp > 50 ? env.fx.largeLoadAdder : 0));
     let sales = exp * price;
     if (d.fx.demandResponse && (cut[f] as number) > 0) sales += (cut[f] as number) * price * 0.5;
     firm.cash += sales - energy - delivery;
@@ -566,7 +566,7 @@ export function utilityPlanning(state: GameState): void {
     for (const b of d.procs) capLoad += bdef(b.type).mw ?? 0;
     pending += Math.max(0, Math.min(capLoad, d.gridCap) - firm.live.loadMW);
   }
-  const gap = (g.peakMW + pending) * 1.1 - firmCap;
+  const gap = (g.peakMW + pending) * 1.15 - firmCap;
   g.peakMW = 0;
   if (gap < 8) return;
   const add = Math.round(gap);

@@ -8,7 +8,7 @@ export { stepTick, stepTicks, ROLL_HOUR } from './tick';
 export { applyCommand } from './commands';
 export { saveState, loadState, hashState, StateError } from './serialize';
 export { derived, techFx, loanLimit, landValueOf, byUid, type FirmDerived, type TechFx } from './derived';
-export { canBuild, buildCost, permitDaysFor, drillOdds, buildingAt, minBid, parcelName, ownedParcels, interconnectQuote, hasTech, siteQuality, type CostBreakdown } from './build';
+export { canBuild, buildCost, permitDaysFor, drillOdds, buildingAt, minBid, parcelName, ownedParcels, interconnectQuote, hasTech, siteQuality, siteExposure, siteHazards, type CostBreakdown } from './build';
 export { netWorth, ledgerRevenue, ledgerExpenses, inventoryValue, REVENUE_KEYS, EXPENSE_KEYS } from './economy';
 export { spreadFor, ppaQuote, fmtQty, footprintFactor } from './market';
 export { goodPrice, goodsValue, evaluateOffer, describe as describeGoods, canSellPower } from './trade';

@@ -268,8 +268,10 @@ export function DispatchChart(props: { state: GameState; height?: number }) {
       // shortfall markers
       g.hShed.forEach((s, i) => {
         if (s > 0.5) {
-          ctx.fillStyle = '#D55E00';
-          ctx.fillRect(X(i) - 2, top, 4, 6);
+          ctx.fillStyle = '#ff2a2a';
+          ctx.fillRect(X(i) - 2, top, 4, 8);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(X(i) - 2, top + 3, 4, 2);
         }
       });
       // price (dashed, right axis)
@@ -318,8 +320,8 @@ export function DispatchChart(props: { state: GameState; height?: number }) {
           Price (dashed)
         </span>
         <span>
-          <i style={{ background: '#D55E00' }} />
-          Shortfall
+          <i style={{ background: '#ff2a2a' }} />
+          Shortfall (striped tick at top)
         </span>
       </div>
     </div>

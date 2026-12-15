@@ -65,10 +65,12 @@ export function evaluateOffer(state: GameState, ai: Firm, from: Firm, give: Reco
     const total = state.firms.reduce((s, f) => s + f.stats.emissionsT, 0);
     if (total > 0 && from.stats.emissionsT / total > 0.4) return { accept: false, reason: 'Not while the footprint is this high and you are the biggest emitter. Clean up and call us.' };
   }
-  let received = cash;
+  // What the rival gets and what it gives up, each valued by how much it needs the goods.
+  let received = Math.max(0, cash);
   for (const [sym, qty] of Object.entries(give)) received += qty * goodPrice(state, sym) * need(state, ai, sym);
-  let given = 0;
+  let given = Math.max(0, -cash);
   for (const [sym, qty] of Object.entries(take)) given += qty * goodPrice(state, sym) * Math.max(1, need(state, ai, sym));
+  if (given <= 0 && received <= 0) return { accept: false, reason: 'There is nothing in that for either of us.' };
   const rel = ai.relations[from.id] ?? 0;
   let margin = (def?.tradeMargin ?? 0.1) * Math.max(given, received * 0.5);
   if (ai.allied[from.id]) margin *= 0.3;
@@ -77,7 +79,6 @@ export function evaluateOffer(state: GameState, ai: Firm, from: Firm, give: Reco
   const net = received - given;
   if (net >= margin) return { accept: true, reason: rel > 30 ? 'Always a pleasure. Deal.' : 'That works for us. Deal.' };
   const counterCash = Math.ceil((margin - net) / 10000) * 10000;
-  if (given <= 0 && received <= 0) return { accept: false, reason: 'There is nothing in that for either of us.' };
   return { accept: false, reason: `Not quite. Add $${fmtMoney(counterCash)} and we have a deal.`, counterCash };
 }
 

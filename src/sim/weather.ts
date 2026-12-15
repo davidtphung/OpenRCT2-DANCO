@@ -49,6 +49,12 @@ export interface Fx {
   cleanCreditBonus: number;
   fossilCap: number;
   industryMult: number;
+  /** Construction speed multiplier (supply-chain snarls). */
+  buildSlow: number;
+  /** Permit time multiplier (policy). */
+  permitMult: number;
+  /** Extra delivery charge, $/MWh, on firms importing more than 50 MW (policy). */
+  largeLoadAdder: number;
   /** Per-firm multipliers from strikes and cyberattacks. */
   strike: number[];
   cyber: number[];
@@ -71,6 +77,9 @@ export function combineFx(state: GameState): Fx {
     cleanCreditBonus: 0,
     fossilCap: 1,
     industryMult: 1,
+    buildSlow: 1,
+    permitMult: 1,
+    largeLoadAdder: 0,
     strike: new Array<number>(n).fill(1),
     cyber: new Array<number>(n).fill(1),
   };
@@ -93,6 +102,9 @@ export function combineFx(state: GameState): Fx {
     fx.cleanCreditBonus += e.cleanCreditBonus ?? 0;
     fx.fossilCap = Math.min(fx.fossilCap, e.fossilCap ?? 1);
     fx.industryMult *= e.industryMult ?? 1;
+    fx.buildSlow *= e.buildSlow ?? 1;
+    fx.permitMult *= e.permitMult ?? 1;
+    fx.largeLoadAdder += e.largeLoadAdder ?? 0;
     if (e.strike && ev.firm >= 0 && ev.firm < n) fx.strike[ev.firm] = Math.min(fx.strike[ev.firm] as number, 1 - e.strike);
     if (e.cyber && ev.firm >= 0 && ev.firm < n) fx.cyber[ev.firm] = Math.min(fx.cyber[ev.firm] as number, 1 - e.cyber);
   }

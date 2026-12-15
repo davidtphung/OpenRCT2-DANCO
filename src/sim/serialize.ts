@@ -2,7 +2,6 @@
 // Converts the game state to and from plain JSON (typed arrays become base64
 // strings) for saves, export/import and determinism checks.
 
-import { touch } from './derived';
 import { hashString } from './rng';
 import type { GameState } from './types';
 
@@ -60,7 +59,6 @@ export function loadState(json: unknown): GameState {
   state.pollution = unb64(j.pollution as string);
   state.landValue = unb64(j.landValue as string);
   state.flags = state.flags ?? { rev: 1 };
-  touch(state);
   return state;
 }
 

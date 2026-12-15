@@ -5,13 +5,130 @@ electricity really works. Buy powered land, build an energy mix and the industry
 it feeds, trade with rival firms on a shared map, and keep the shared footprint
 from tipping into catastrophe.
 
-Work in progress. See `docs/ROADMAP.md` and `CHANGELOG.md`.
+![A campus with a data hall, geothermal plant, battery, gas peaker, solar and wind](docs/media/03-campus.jpg)
+
+| | |
+|---|---|
+| ![Dispatch chart: supply by source against demand, with the hourly price](docs/media/04-dispatch.jpg) | ![Commodities market with source badges](docs/media/05-market.jpg) |
+| ![New game: region map and rate card](docs/media/02-new-game.jpg) | ![Heat-flow overlay across the county](docs/media/06-heat-flow-overlay.jpg) |
+
+Screenshots are from a sandbox run with extra cash. There are no animated GIFs
+yet (the build sandbox had no encoder); `node scripts/capture.mjs` regenerates
+the images.
+
+> Educational simulation. Not financial advice. Every number in `/data` is
+> illustrative seed data unless the game tags it LIVE (see `docs/DATA_SOURCES.md`).
+
+## Play
 
 ```bash
 npm install
-npm run dev      # play at http://localhost:5173
-npm run check    # type-check, lint and unit tests
+npm run dev        # http://localhost:5173 (also serves /api/market/*)
 ```
 
-Educational simulation. Not financial advice. All figures in `/data` are
-illustrative (see `docs/DATA_SOURCES.md`). Licensed GPL-3.0-or-later.
+No keys are needed. With none configured the game runs in demo mode: sign-in
+shows the one-time code on screen instead of emailing it, saves sync to a
+simulated cloud in your browser, and all market data is labelled
+OFFLINE (simulated).
+
+```bash
+npm run check      # type-check, lint, 435 unit tests
+npm run e2e        # Playwright smoke test: sign in, build, save, reload, continue
+npm run build      # production build in dist/
+```
+
+## How it plays
+
+1. **Pick a region and a parcel.** Each of the 64 parcels is powered land: a grid allotment in MW, water rights, sun, wind and heat-flow quality, hazards and a market-roll token. Your first parcel is uncontested; after that rivals can outbid you in three-day auctions.
+2. **Connect and build.** A substation ties the parcel to the grid. Data halls earn lease income and need cooling. Power plants sell into the regional market or feed your own load behind the meter.
+3. **Watch the grid.** Every game hour the cheapest available plants are dispatched and the last one needed sets the price. The Power window shows the stack and explains the price in a sentence.
+4. **Mind the market.** Building costs and fuel follow fifteen commodities. Every morning two dice are rolled: parcels with the matching token pay their resource, and a 7 draws an event.
+5. **Deal with rivals.** Four personalities (fossil-heavy, nuclear-first, renewables-first, opportunist) buy land, build and trade on the same map. Offer, counter, embargo, ally, or propose a footprint pact.
+6. **Win, or lose together.** First to 10 victory points across profit, output, reliability, research and clean-energy leadership. If the Global Footprint stays critical for 240 days the game ends in catastrophe and the largest clean-energy investor wins.
+
+Controls: drag to pan, wheel or pinch to zoom, click to build. Arrows or WASD
+pan, `+`/`-` zoom, Space pauses, `1` `2` `3` set speed, `I` `J` `K` `L` move the
+build cursor and Enter builds, `R` road, `B` bulldoze, Ctrl+Z / Ctrl+Y undo and
+redo. Window keys are listed under System.
+
+## Honest status
+
+"Works" means implemented, exercised by tests and seen running in a browser.
+"Reduced" means the mechanic exists in a simpler form than the brief asked for.
+
+| Milestone | Status | Notes |
+|---|---|---|
+| M1 grid, build tools, camera | Works | 65×65 map, pan/zoom, mouse, touch and keyboard building, drag roads, undo/redo |
+| M2 grid sim and dispatch chart | Works | Single-zone merit order, storage, shortage shedding, utility planning with rate cases. No network constraints, ramping or unit commitment |
+| M3 energy mix and footprint | Works | Coal, gas (two kinds), solar, wind, hydro, geothermal with drilling risk and EGS, nuclear and SMR with waste and decommissioning, batteries, pumped hydro. Shared footprint with catastrophe rule |
+| M3a market provider, EIA, fallback | Works offline; live path unverified | Fallback chain and labelling are tested. No request has ever been made to a real API: there were no keys and the build sandbox could not reach them. Fixtures are hand-written |
+| M3b ISO wholesale and rate card | Reduced | ERCOT, PJM and CAISO providers are written to their documented formats and tested against synthetic fixtures only. The rate card shows source, as-of and badge |
+| M3c commodities and cost coupling | Works | Gas moves wholesale prices, metals move build costs, uranium moves reactor fuel, carbon follows the footprint. Eight of fifteen series have no live source and are always simulated |
+| M3d contracts, hedging, events | Works | Fixed-price supply, futures-style positions with margin calls and liquidation, supplier default, PPA-style power contract |
+| M4 economy and finance | Works | Ledger reconciles to the cent in tests; loans, property tax, bankruptcy |
+| M5 market roll, trading, rivals | Works, with gaps | Rivals trade with the player but not with each other. The nuclear-first rival rarely affords a reactor inside a standard game |
+| M6 USA regions | Works | Eleven regions with seed data and "why is power priced this way" notes. The US map is a stylised hand-drawn outline, not survey data |
+| M7 login and saves | Works in demo mode; Supabase path unverified | Passwordless code and magic link, IndexedDB saves, autosave, slots, migrations, export/import, sync with conflict prompt. Never run against a real Supabase project or email service. Sync does not propagate deletions |
+| M8 education | Works | 60-entry codex with every claim sourced or flagged simplified; source URLs were not link-checked. Post-game report, three classroom labs, shareable seed links, print stylesheet |
+| M9 mining, factories, quantum | Reduced | Mines, gas wells, five factories and quantum labs run and are tested, but have had far less balancing and no dedicated UI beyond the Operations window. Freight (rail, port, pipeline) is not modelled |
+| M10 polish, performance, deploy | Partly | 1000+ buildings step in well under a millisecond per tick; map frame time about 9 ms in headless Chromium. Tutorial covers the first seven steps. No music. Agents are trucks only: workers and tenants are not drawn |
+
+Other known gaps: no camera rotation; rivals' sites cannot be inspected in
+detail; transactional email is behind a flag and has never sent a message;
+leaderboard is local unless Supabase is configured; balance has been tuned with
+a headless probe (`scripts/probe.ts`), not by human playtesting.
+
+## Architecture
+
+```
+data/            editable JSON: regions, commodities, buildings, research, events, scenarios, codex
+src/sim/         deterministic simulation. No DOM, no clock, no Math.random (lint-enforced)
+src/render/      isometric canvas renderer and procedural sprites. Reads state, never writes it
+src/game/        fixed-timestep loop, command dispatch, synthesised audio
+src/ui/          Preact screens and windows
+src/platform/    login, saves, sync, profile, email, leaderboard
+src/market/      shared market types and the browser client
+server/market/   providers, cache, fallback chain, HTTP handler
+api/market.ts    serverless entry point for /api/market/*
+tests/, e2e/     Vitest and Playwright
+```
+
+One tick is one game hour. State plus the same commands always replays
+identically; saves are plain JSON of that state. Rival firms use the same
+commands as the player.
+
+## Live market data
+
+The browser only talks to `/api/market/*`. That function fetches from EIA, the
+ISOs and FRED when keys are present, caches by source, and falls back to the
+last cached value and then to seed data, labelling every figure LIVE, DELAYED or
+OFFLINE (simulated). See `docs/MARKET_DATA.md` and `.env.example`. Real-World
+Mode freezes a snapshot into the save at game start so the simulation stays
+deterministic; Fixed Scenario Mode always uses seed data and is the only mode
+the leaderboard accepts.
+
+## Deploying
+
+The repository deploys to Vercel as a Vite app with one function (`vercel.json`).
+Set any keys from `.env.example` as project environment variables. To use a
+custom domain registered elsewhere, add it to the Vercel project and create the
+DNS records Vercel shows for it at your registrar.
+
+## Documents
+
+| | |
+|---|---|
+| `docs/AUDIT.md` | What was in the fork and why this is a new web game |
+| `docs/DESIGN.md` | Thesis, first principles, systems loops, MDA breakdown, life cycle and supply chain |
+| `docs/ROADMAP.md` | Milestones and their acceptance tests |
+| `docs/ART.md` | Art and audio style guide |
+| `docs/DATA_SOURCES.md`, `docs/SOURCES.md` | Data honesty and codex sources |
+| `docs/MARKET_DATA.md`, `docs/AUTH_AND_SAVES.md` | Backend details and what is unverified |
+| `docs/PATTERNS.md`, `docs/THIRD_PARTY.md` | What was studied in OpenRCT2 and Micropolis; no code was copied |
+
+## Licence
+
+GPL-3.0-or-later. Original code, art and audio. This repository's `develop`
+branch is an unmodified fork of OpenRCT2; the game lives on the `powered-land`
+branch and shares no files with it. RollerCoaster Tycoon, SimCity and Catan are
+trademarks of their owners and are not used in this game.

@@ -155,6 +155,9 @@ export interface EventFx {
   fossilCap?: number;
   industryMult?: number;
   opinionAll?: number;
+  buildSlow?: number;
+  permitMult?: number;
+  largeLoadAdder?: number;
 }
 
 export interface RivalDef {
@@ -453,6 +456,8 @@ export interface Firm {
   /** Shared data-hall thermal state: temperature (C) and whether halls have tripped on over-temperature. */
   dcTemp: number;
   dcTripped: boolean;
+  /** Energy left in the halls' built-in uninterruptible power supplies, MWh. Covers IT load (not cooling) through short power dips. */
+  ups: number;
   /** Stock level to keep before auto-selling produced goods. */
   keep: Record<string, number>;
   ai: AiState | null;
