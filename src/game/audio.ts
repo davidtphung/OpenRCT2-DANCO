@@ -147,22 +147,30 @@ function scheduleBar(ac: AudioContext, out: GainNode, when: number, bar: number)
 }
 
 /**
- * The soundtrack (public/music): twelve original tracks, studio-mastered to -14 LUFS with mono bass.
- * Electronic, city jazz (with saxophone), progressive beat rock and synth ambient, interleaved.
+ * The soundtrack (public/music): eighteen original tracks, studio-mastered to -14 LUFS with mono bass:
+ * high-energy analog-synth electronica, grand ambient, urban grooves, world fusion, city jazz and beat rock.
  * The synth loop below is the fallback.
  */
 export const TRACKS = [
+  // Curated like a late-2000s city-sim soundtrack: a strong opener, then grooves, grand ambient
+  // breathers and high-energy peaks in turn.
   { file: 'powered-land-grid-online.mp3', title: 'Powered Land: Grid Online (Theme)' },
+  { file: 'megacity-pulse.mp3', title: 'Megacity Pulse' },
+  { file: 'zoning-commission.mp3', title: 'Zoning Commission' },
+  { file: 'land-takes-form.mp3', title: 'Land Takes Form' },
+  { file: 'full-output.mp3', title: 'Full Output' },
+  { file: 'analog-overdrive.mp3', title: 'Analog Overdrive' },
+  { file: 'before-the-city.mp3', title: 'Before the City' },
+  { file: 'city-architect.mp3', title: 'City Architect' },
   { file: 'skyline-at-golden-hour.mp3', title: 'Skyline at Golden Hour' },
-  { file: 'gigawatt-sunrise.mp3', title: 'Gigawatt Sunrise' },
-  { file: 'power-up-the-grid.mp3', title: 'Power Up the Grid' },
-  { file: 'powered-land-theme.mp3', title: 'Powered Land (Jazz Theme)' },
   { file: 'night-shift-at-the-grid.mp3', title: 'Night Shift at the Grid' },
-  { file: 'data-center-night-run.mp3', title: 'Data Center Night Run' },
+  { file: 'power-up-the-grid.mp3', title: 'Power Up the Grid' },
+  { file: 'gridline-nights.mp3', title: 'Gridline Nights' },
+  { file: 'gigawatt-sunrise.mp3', title: 'Gigawatt Sunrise' },
   { file: 'grid-and-groove.mp3', title: 'Grid and Groove' },
+  { file: 'data-center-night-run.mp3', title: 'Data Center Night Run' },
   { file: 'steel-and-current.mp3', title: 'Steel and Current' },
   { file: 'control-room-overdrive.mp3', title: 'Control Room Overdrive' },
-  { file: 'after-hours-at-the-substation.mp3', title: 'After Hours at the Substation' },
   { file: 'city-lights-substation-glow.mp3', title: 'City Lights, Substation Glow' },
 ];
 let player: HTMLAudioElement | null = null;

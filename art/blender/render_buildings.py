@@ -31,9 +31,13 @@ U = (-math.sin(math.radians(45)) * 0.5, math.cos(math.radians(45)) * 0.5, math.s
 D = (-math.sin(math.radians(45)) * math.sin(math.radians(60)), math.cos(math.radians(45)) * math.sin(math.radians(60)), -0.5)
 
 
+# Placement offset in tiles, used when several models share one scene (art/blender/render_cover.py).
+OFF = [0.0, 0.0]
+
+
 def W(u, v, zpx=0.0):
     """Game tile coordinates (u right-down, v left-down) and height in px -> Blender world."""
-    return (u, -v, zpx / Z_PX)
+    return (u + OFF[0], -(v + OFF[1]), zpx / Z_PX)
 
 
 # ---------------------------------------------------------------- materials
@@ -671,4 +675,5 @@ def main():
     print(f'[plt] done: {len(done)} sprites', flush=True)
 
 
-main()
+if os.environ.get('PLT_IMPORT') != '1':
+    main()

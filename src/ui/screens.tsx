@@ -201,7 +201,11 @@ export function MenuScreen(props: {
           </div>
         )}
         <p class="dim" style={{ marginTop: '14px' }}>
-          Published by NLT143 RESEARCH. Created by David T Phung, 12/14/2026. {DISCLAIMER} Licensed GPL-3.0-or-later. Original art and audio.
+          Published by <b class="nlt143">NLT143 RESEARCH</b>. Created by{' '}
+          <a href="https://x.com/davidtphung" target="_blank" rel="noopener noreferrer" data-testid="author-link">
+            David T Phung
+          </a>
+          , 12/14/2026. {DISCLAIMER} Licensed GPL-3.0-or-later. Original art and audio.
         </p>
       </div>
     </main>

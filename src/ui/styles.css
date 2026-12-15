@@ -82,7 +82,7 @@ tr.click:hover td { background: var(--panel-2); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 22px; width: min(100%, 560px); }
 .card.wide { width: min(100%, 1080px); }
 .logo { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-.logo svg { width: 48px; height: 48px; flex: none; }
+.logo svg, .logo .logo-img { width: 52px; height: 52px; flex: none; filter: drop-shadow(0 4px 10px rgba(0, 31, 122, 0.25)); }
 .logo h1 { font-size: 1.7em; line-height: 1; }
 .logo .sub { color: var(--amber); font-weight: 700; font-size: 0.78em; letter-spacing: 0.16em; }
 .devbox { background: #fff8e6; border: 1px dashed var(--warn); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
@@ -218,3 +218,6 @@ button.chip:hover { border-color: var(--accent); }
 .playlist .track.cur { background: var(--accent-soft); border-color: #c4cff3; color: var(--accent); }
 .playlist .ix { width: 1.4em; text-align: right; color: var(--ink-3); font-variant-numeric: tabular-nums; flex: none; }
 .playlist .track.cur .ix { color: var(--accent); }
+
+/* Publisher mark: International Klein Blue (IKB, #002FA7). */
+.nlt143 { color: #002fa7; font-weight: 800; letter-spacing: 0.02em; }

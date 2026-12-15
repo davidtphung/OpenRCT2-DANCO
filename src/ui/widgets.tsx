@@ -357,13 +357,6 @@ export function MixBar(props: { mix: Record<string, number> }) {
 }
 
 export function Logo() {
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="12" fill="#14212b" />
-      <path d="M32 8 56 22v6L32 42 8 28v-6z" fill="#3fa46a" />
-      <path d="M8 28l24 14v14L8 42z" fill="#2a7a4c" />
-      <path d="M56 28 32 42v14l24-14z" fill="#1f5c39" />
-      <path d="M35 12 24 30h7l-3 12 12-19h-7z" fill="#ffd34d" />
-    </svg>
-  );
+  // Rendered in Blender (art/blender/render_logo.py), tiled by scripts/make-logo.py.
+  return <img class="logo-img" src="./icons/logo-256.png" width={48} height={48} alt="" aria-hidden="true" />;
 }

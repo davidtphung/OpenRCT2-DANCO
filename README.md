@@ -148,7 +148,7 @@ the leaderboard accepts.
 
 ## Credits
 
-Publisher: NLT143 RESEARCH. Author: David T Phung. Created 12/14/2026.
+Publisher: NLT143 RESEARCH. Author: [David T Phung](https://x.com/davidtphung). Created 12/14/2026.
 
 ## Licence
 
