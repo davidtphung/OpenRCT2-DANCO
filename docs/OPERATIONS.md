@@ -141,6 +141,14 @@ Database changes: add a migration in `supabase/migrations/` and apply it to the 
 - Shows players per day, the tutorial funnel, where players stop, features used, buildings built, outcomes, regions, Advisor versus Autopilot, a balance table, errors, and a CSV export (last 7, 30 or 90 days).
 - Play stats are recorded only for signed-in players, and players can switch them off in the System window. Each event is small (under 4 KB) and tied to the player's account id, not their email.
 
+### From the terminal
+
+`npm run metrics` prints the same numbers in the terminal; `npm run metrics -- --html metrics.html`
+also writes a dashboard page to open in any browser; `--days 7` changes the window; `--json` gives
+raw numbers. It needs `SUPABASE_ACCESS_TOKEN`, a personal access token from
+https://supabase.com/dashboard/account/tokens, in your shell or in `.env.local` (never committed).
+It reads the database directly, so it does not need the admin passphrase: keep that token private.
+
 ## 8. Performance
 
 Measured in Chromium on 2026-12-15 (desktop, 1440x900):
