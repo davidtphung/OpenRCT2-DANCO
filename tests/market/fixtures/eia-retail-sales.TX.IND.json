@@ -1,0 +1,162 @@
+{
+  "_fixture": "SYNTHETIC FIXTURE. Hand-written to match the publicly documented response shape of EIA API v2 /electricity/retail-sales/data/. NOT recorded from the live API (the build sandbox cannot reach it). Every value is made up.",
+  "response": {
+    "total": "14",
+    "dateFormat": "YYYY-MM",
+    "frequency": "monthly",
+    "data": [
+      {
+        "period": "2026-10",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": null,
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2026-09",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": "6.71",
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2026-08",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": 7.02,
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2026-07",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": 7.15,
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2026-06",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": "6.94",
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2026-05",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": 6.52,
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2026-04",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": 6.31,
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2026-03",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": "6.18",
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2026-02",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": 6.05,
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2026-01",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": 6.22,
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2025-12",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": 6.4,
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2025-11",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": "6.37",
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2025-10",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": 6.29,
+        "price-units": "cents per kilowatt-hour"
+      },
+      {
+        "period": "2025-09",
+        "stateid": "TX",
+        "stateDescription": "Texas",
+        "sectorid": "IND",
+        "sectorName": "industrial",
+        "price": 6.44,
+        "price-units": "cents per kilowatt-hour"
+      }
+    ],
+    "description": "synthetic"
+  },
+  "request": {
+    "command": "/v2/electricity/retail-sales/data/",
+    "params": {
+      "frequency": "monthly",
+      "data": [
+        "price"
+      ],
+      "facets": {
+        "stateid": [
+          "TX"
+        ],
+        "sectorid": [
+          "IND"
+        ]
+      },
+      "sort": [
+        {
+          "column": "period",
+          "direction": "desc"
+        }
+      ],
+      "length": 14
+    }
+  },
+  "apiVersion": "2.1.x (synthetic)"
+}

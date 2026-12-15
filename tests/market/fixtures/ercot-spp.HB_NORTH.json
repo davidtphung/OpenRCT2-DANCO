@@ -1,0 +1,130 @@
+{
+  "_fixture": "SYNTHETIC FIXTURE. Hand-written to match the publicly documented response shape of the ERCOT Public API report NP6-905-CD /spp_node_zone_hub. NOT recorded from the live API (the build sandbox cannot reach it). Every value is made up.",
+  "_meta": {
+    "totalRecords": 8,
+    "pageSize": 1000,
+    "totalPages": 1,
+    "currentPage": 1,
+    "query": {
+      "settlementPoint": "HB_NORTH",
+      "deliveryDateFrom": "2026-12-14",
+      "deliveryDateTo": "2026-12-15"
+    }
+  },
+  "report": {
+    "reportTypeId": 12301,
+    "reportEmil": "np6-905-cd",
+    "reportName": "SPP Node Zone Hub (synthetic)"
+  },
+  "fields": [
+    {
+      "name": "deliveryDate",
+      "label": "deliveryDate",
+      "dataType": "DATE"
+    },
+    {
+      "name": "deliveryHour",
+      "label": "deliveryHour",
+      "dataType": "NUMBER"
+    },
+    {
+      "name": "deliveryInterval",
+      "label": "deliveryInterval",
+      "dataType": "NUMBER"
+    },
+    {
+      "name": "settlementPoint",
+      "label": "settlementPoint",
+      "dataType": "VARCHAR"
+    },
+    {
+      "name": "settlementPointType",
+      "label": "settlementPointType",
+      "dataType": "VARCHAR"
+    },
+    {
+      "name": "settlementPointPrice",
+      "label": "settlementPointPrice",
+      "dataType": "NUMBER"
+    },
+    {
+      "name": "DSTFlag",
+      "label": "DSTFlag",
+      "dataType": "NUMBER"
+    }
+  ],
+  "data": [
+    [
+      "2026-12-15",
+      12,
+      1,
+      "HB_NORTH",
+      "HU",
+      27.5,
+      false
+    ],
+    [
+      "2026-12-15",
+      12,
+      2,
+      "HB_NORTH",
+      "HU",
+      "31.25",
+      false
+    ],
+    [
+      "2026-12-15",
+      11,
+      4,
+      "HB_NORTH",
+      "HU",
+      26.1,
+      false
+    ],
+    [
+      "2026-12-15",
+      1,
+      1,
+      "HB_NORTH",
+      "HU",
+      19.8,
+      false
+    ],
+    [
+      "2026-12-14",
+      24,
+      4,
+      "HB_NORTH",
+      "HU",
+      21.4,
+      false
+    ],
+    [
+      "2026-12-14",
+      18,
+      3,
+      "HB_NORTH",
+      "HU",
+      64.0,
+      false
+    ],
+    [
+      "2026-12-15",
+      12,
+      3,
+      "HB_NORTH",
+      "HU",
+      null,
+      false
+    ],
+    [
+      "2026-12-15",
+      12,
+      2,
+      "HB_HOUSTON",
+      "HU",
+      99.99,
+      false
+    ]
+  ]
+}

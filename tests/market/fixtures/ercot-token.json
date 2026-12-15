@@ -1,0 +1,8 @@
+{
+  "_fixture": "SYNTHETIC FIXTURE. Hand-written to match the publicly documented response shape of the ERCOT Public API sign-in (Azure AD B2C ROPC token endpoint). NOT recorded from the live API (the build sandbox cannot reach it). Every value is made up.",
+  "access_token": "SYNTHETIC_ACCESS_TOKEN",
+  "token_type": "Bearer",
+  "expires_in": "3600",
+  "refresh_token": "SYNTHETIC_REFRESH_TOKEN",
+  "id_token": "SYNTHETIC_ID_TOKEN"
+}

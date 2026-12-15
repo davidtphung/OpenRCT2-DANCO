@@ -1,0 +1,151 @@
+{
+  "_fixture": "SYNTHETIC FIXTURE. Hand-written to match the publicly documented response shape of EIA API v2 /electricity/rto/fuel-type-data/data/. NOT recorded from the live API (the build sandbox cannot reach it). Every value is made up.",
+  "response": {
+    "total": "14",
+    "dateFormat": "YYYY-MM-DD\"T\"HH24",
+    "frequency": "hourly",
+    "data": [
+      {
+        "period": "2026-12-15T17",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "NG",
+        "type-name": "Natural Gas",
+        "value": null,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T17",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "WND",
+        "type-name": "Wind",
+        "value": null,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T16",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "NG",
+        "type-name": "Natural Gas",
+        "value": 22000,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T16",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "COL",
+        "type-name": "Coal",
+        "value": "7000",
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T16",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "NUC",
+        "type-name": "Nuclear",
+        "value": 5000,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T16",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "SUN",
+        "type-name": "Solar",
+        "value": 6000,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T16",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "WND",
+        "type-name": "Wind",
+        "value": 9000,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T16",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "WAT",
+        "type-name": "Hydro",
+        "value": 100,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T16",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "OTH",
+        "type-name": "Other",
+        "value": 400,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T16",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "BAT",
+        "type-name": "Battery storage",
+        "value": -800,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T16",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "SNB",
+        "type-name": "Solar with integrated battery storage",
+        "value": 500,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T15",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "NG",
+        "type-name": "Natural Gas",
+        "value": 30000,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T15",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "COL",
+        "type-name": "Coal",
+        "value": 10000,
+        "value-units": "megawatthours"
+      },
+      {
+        "period": "2026-12-15T15",
+        "respondent": "ERCO",
+        "respondent-name": "Electric Reliability Council of Texas, Inc.",
+        "fueltype": "WND",
+        "type-name": "Wind",
+        "value": 10000,
+        "value-units": "megawatthours"
+      }
+    ]
+  },
+  "request": {
+    "command": "/v2/electricity/rto/fuel-type-data/data/",
+    "params": {
+      "frequency": "hourly",
+      "data": [
+        "value"
+      ],
+      "facets": {
+        "respondent": [
+          "ERCO"
+        ]
+      }
+    }
+  },
+  "apiVersion": "2.1.x (synthetic)"
+}

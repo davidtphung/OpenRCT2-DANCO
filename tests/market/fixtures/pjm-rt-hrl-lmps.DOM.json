@@ -1,0 +1,59 @@
+{
+  "_fixture": "SYNTHETIC FIXTURE. Hand-written to match the publicly documented response shape of the PJM Data Miner 2 API feed rt_hrl_lmps. NOT recorded from the live API (the build sandbox cannot reach it). Every value is made up.",
+  "links": [
+    {
+      "rel": "self",
+      "href": "https://api.pjm.com/api/v1/rt_hrl_lmps (synthetic)"
+    }
+  ],
+  "items": [
+    {
+      "datetime_beginning_ept": "2026-12-14T00:00:00",
+      "pnode_name": "DOM",
+      "total_lmp_rt": 28.4
+    },
+    {
+      "datetime_beginning_ept": "2026-12-14T17:00:00",
+      "pnode_name": "DOM",
+      "total_lmp_rt": 71.9
+    },
+    {
+      "datetime_beginning_ept": "2026-12-15T10:00:00",
+      "pnode_name": "DOM",
+      "total_lmp_rt": "39.125"
+    },
+    {
+      "datetime_beginning_ept": "2026-12-15T11:00:00",
+      "pnode_name": "DOM",
+      "total_lmp_rt": 40.0
+    },
+    {
+      "datetime_beginning_ept": "2026-12-15T11:00:00",
+      "pnode_name": "DOM",
+      "total_lmp_rt": 41.5
+    },
+    {
+      "datetime_beginning_ept": "2026-12-15T12:00:00",
+      "pnode_name": "DOM",
+      "total_lmp_rt": 44.75
+    },
+    {
+      "datetime_beginning_ept": "2026-12-15T13:00:00",
+      "pnode_name": "DOM",
+      "total_lmp_rt": null
+    }
+  ],
+  "searchSpecification": {
+    "rowCount": 48,
+    "sort": "datetime_beginning_ept",
+    "order": "Asc",
+    "startRow": 1,
+    "isActiveMetadata": true,
+    "fields": [
+      "datetime_beginning_ept",
+      "pnode_name",
+      "total_lmp_rt"
+    ]
+  },
+  "totalRows": 7
+}

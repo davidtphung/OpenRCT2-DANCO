@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Browser market-data client. The game never calls data APIs directly: it asks our own backend
+// (GET /api/market/snapshot) and, if that fails for ANY reason (offline, static hosting without
+// the function, timeout, bad JSON), falls back to the seeded baseline bundled with the game and
+// says so in every DataPoint's `note`. No Node APIs here.
+
+import commoditiesJson from '@data/commodities.json';
+import regionsJson from '@data/regions.json';
+import { isRecord } from './narrow.js';
+import { findRegion, parseSeedData } from './seeded.js';
+import type { SeedData } from './seeded.js';
+import { buildSeededSnapshot } from './snapshot.js';
+import { badgeOf } from './types.js';
+import type { Badge, DataPoint, MarketSnapshot } from './types.js';
+
+export { seasonalFactors, trendPct } from './series.js';
+
+const DEFAULT_TIMEOUT_MS = 5000;
+const SNAPSHOT_PATH = '/api/market/snapshot';
+
+let seedMemo: SeedData | undefined;
+function seed(): SeedData {
+  seedMemo ??= parseSeedData(regionsJson, commoditiesJson);
+  return seedMemo;
+}
+
+/** Applies `fn` to every DataPoint in a snapshot (current values, derived values and histories). */
+function mapPoints(s: MarketSnapshot, fn: <T>(p: DataPoint<T>) => DataPoint<T>): MarketSnapshot {
+  const mapRecord = <T>(r: Record<string, DataPoint<T>>): Record<string, DataPoint<T>> => {
+    const out: Record<string, DataPoint<T>> = {};
+    for (const [key, point] of Object.entries(r)) out[key] = fn(point);
+    return out;
+  };
+  return {
+    ...s,
+    retailIndustrial: fn(s.retailIndustrial),
+    retailCommercial: fn(s.retailCommercial),
+    wholesale: fn(s.wholesale),
+    gridMix: fn(s.gridMix),
+    carbonIntensity: fn(s.carbonIntensity),
+    commodities: mapRecord(s.commodities),
+    history: mapRecord(s.history),
+  };
+}
+
+/**
+ * Snapshot built in the browser from the bundled data/*.json: every DataPoint is `isLive: false`
+ * (badge OFFLINE). Deterministic: the same region always gives the same snapshot, and `fetchedAt`
+ * is the seed date. Throws RangeError for a region id that is not in data/regions.json.
+ */
+export function seededSnapshot(regionId: string, opts?: { source?: string }): MarketSnapshot {
+  const snapshot = buildSeededSnapshot(seed(), regionId);
+  const source = opts?.source;
+  return source ? mapPoints(snapshot, (p) => ({ ...p, source })) : snapshot;
+}
+
+/**
+ * The same numbers as `seededSnapshot`, labelled as a frozen scenario: for fair, replayable,
+ * classroom and leaderboard play where every player must see identical prices.
+ */
+export function fixedSnapshot(regionId: string): MarketSnapshot {
+  return seededSnapshot(regionId, { source: `Fixed scenario snapshot (seed data ${seed().regionsSeedDate})` });
+}
+
+class SnapshotUnavailable extends Error {}
+
+function isDataPoint(x: unknown, valueOk: (v: unknown) => boolean): boolean {
+  return (
+    isRecord(x) &&
+    valueOk(x['value']) &&
+    typeof x['unit'] === 'string' &&
+    typeof x['asOf'] === 'string' &&
+    typeof x['source'] === 'string' &&
+    typeof x['isLive'] === 'boolean' &&
+    typeof x['isStale'] === 'boolean'
+  );
+}
+
+const isFiniteNumber = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+const isNumberRecord = (v: unknown): boolean => isRecord(v) && Object.values(v).every(isFiniteNumber);
+const isHistory = (v: unknown): boolean =>
+  Array.isArray(v) && v.every((p) => isRecord(p) && typeof p['t'] === 'string' && isFiniteNumber(p['value']));
+const isTrend = (v: unknown): boolean =>
+  isRecord(v) && ['d7', 'd30', 'd365'].every((k) => v[k] === null || isFiniteNumber(v[k]));
+
+/** Structural check of an /api/market/snapshot response: anything else is treated as a failure. */
+function isMarketSnapshot(x: unknown): x is MarketSnapshot {
+  if (!isRecord(x) || typeof x['regionId'] !== 'string' || typeof x['fetchedAt'] !== 'string') return false;
+  const { commodities, trends, history } = x;
+  return (
+    isDataPoint(x['retailIndustrial'], isFiniteNumber) &&
+    isDataPoint(x['retailCommercial'], isFiniteNumber) &&
+    isDataPoint(x['wholesale'], isFiniteNumber) &&
+    isDataPoint(x['gridMix'], isNumberRecord) &&
+    isDataPoint(x['carbonIntensity'], isFiniteNumber) &&
+    isRecord(commodities) &&
+    Object.values(commodities).every((p) => isDataPoint(p, isFiniteNumber)) &&
+    isRecord(trends) &&
+    Object.values(trends).every(isTrend) &&
+    isRecord(history) &&
+    Object.values(history).every((p) => isDataPoint(p, isHistory))
+  );
+}
+
+/**
+ * GET {baseUrl}/api/market/snapshot?region=<id>. On ANY failure (network error, non-2xx such as a
+ * 404 on static hosting, invalid JSON, unexpected shape, timeout: default 5 s) resolves the seeded
+ * snapshot with the reason appended to every note. Never rejects for a known region; an id that
+ * is not in data/regions.json is a programming error and rejects with RangeError.
+ */
+export async function fetchSnapshot(
+  regionId: string,
+  opts?: { fetch?: typeof fetch; timeoutMs?: number; baseUrl?: string },
+): Promise<MarketSnapshot> {
+  if (!findRegion(seed(), regionId)) throw new RangeError(`Unknown region: ${regionId}`);
+  const offline = (reason: string): MarketSnapshot => {
+    const extra = `offline: market API unavailable (${reason}), showing the seeded baseline`;
+    return mapPoints(seededSnapshot(regionId), (p) => ({ ...p, note: p.note ? `${p.note}; ${extra}` : extra }));
+  };
+
+  const fetchFn = opts?.fetch ?? globalThis.fetch;
+  if (typeof fetchFn !== 'function') return offline('fetch is not available');
+  const timeoutMs = opts?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const url = `${(opts?.baseUrl ?? '').replace(/\/+$/, '')}${SNAPSHOT_PATH}?region=${encodeURIComponent(regionId)}`;
+
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new SnapshotUnavailable(`timeout after ${timeoutMs} ms`));
+    }, timeoutMs);
+  });
+  const attempt = (async (): Promise<MarketSnapshot> => {
+    const res = await fetchFn(url, { signal: controller.signal, headers: { accept: 'application/json' } });
+    if (!res.ok) throw new SnapshotUnavailable(`HTTP ${res.status}`);
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      throw new SnapshotUnavailable('invalid JSON');
+    }
+    if (!isMarketSnapshot(body) || body.regionId !== regionId) throw new SnapshotUnavailable('unexpected response shape');
+    return body;
+  })();
+  attempt.catch(() => undefined); // if the timeout wins, a later rejection must not go unhandled
+
+  try {
+    return await Promise.race([attempt, timeout]);
+  } catch (err) {
+    return offline(err instanceof SnapshotUnavailable ? err.message : 'network error');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** OFFLINE if nothing is live, LIVE if wholesale or retailIndustrial is LIVE, else DELAYED. */
+export function snapshotBadge(s: MarketSnapshot): Badge {
+  const points: { isLive: boolean; isStale: boolean }[] = [
+    s.retailIndustrial,
+    s.retailCommercial,
+    s.wholesale,
+    s.gridMix,
+    s.carbonIntensity,
+    ...Object.values(s.commodities),
+    ...Object.values(s.history),
+  ];
+  if (!points.some((p) => p.isLive)) return 'OFFLINE';
+  if (badgeOf(s.wholesale) === 'LIVE' || badgeOf(s.retailIndustrial) === 'LIVE') return 'LIVE';
+  return 'DELAYED';
+}
