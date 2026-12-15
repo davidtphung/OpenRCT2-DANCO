@@ -1129,7 +1129,7 @@ var ProviderUnavailable = class extends Error {
 };
 
 // server/market/http.ts
-var DEFAULT_TIMEOUT_MS = 6e3;
+var DEFAULT_TIMEOUT_MS = 15e3;
 function describeFailure(err) {
   const cause = err instanceof Error ? err.cause : void 0;
   const code = typeof cause === "object" && cause !== null && "code" in cause && typeof cause.code === "string" ? cause.code : "";

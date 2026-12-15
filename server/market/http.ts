@@ -6,7 +6,7 @@
 
 import { ProviderUnavailable } from './errors.js';
 
-export const DEFAULT_TIMEOUT_MS = 6000;
+export const DEFAULT_TIMEOUT_MS = 15_000;
 
 export interface HttpDeps {
   fetch: typeof fetch;
