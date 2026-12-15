@@ -10,7 +10,7 @@ works, what is reduced or stubbed, and how to run it.
 - Works: music starts with the game (on the first click where the browser requires one); turning it off is remembered. The desktop app may autoplay.
 - Works: eight-track original soundtrack, now with progressive beat rock and synth ambient pieces (no saxophone), mastered to -16 LUFS.
 - New backend routes: `/api/market/conditions` (real temperature from the National Weather Service, share of US nuclear capacity offline from EIA) and `/api/market/gpus` (live GPU rental board from the Vast.ai marketplace: B200, H200, H100, A100, L40S, RTX 5090/4090/3090). Real-World Mode starts with today's weather anomaly and nuclear outage level. The market window has a GPU cloud tab.
-- Pending: deploying the two new routes to the hosted backend needs the owner's go-ahead; until then the game falls back gracefully.
+- Deployed 2026-12-15 to the hosted backend (Supabase Edge Function `api`) and verified live: NWS temperature, EIA US nuclear outages (5.8% offline that day), and the Vast.ai board for 8 GPU models. The first call after idle can be slow while EIA responds; the game waits up to 15-20 s for these extras and starts without them if needed.
 
 ## [0.1.0] - 2026-12-15
 

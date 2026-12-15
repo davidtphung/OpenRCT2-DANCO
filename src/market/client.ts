@@ -242,7 +242,7 @@ export interface LiveHazard {
 export async function fetchHazards(lat: number, lon: number, opts?: { fetch?: typeof fetch; timeoutMs?: number; baseUrl?: string }): Promise<LiveHazard[]> {
   const f = opts?.fetch ?? globalThis.fetch.bind(globalThis);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), opts?.timeoutMs ?? 5000);
+  const timer = setTimeout(() => ctrl.abort(), opts?.timeoutMs ?? 12000);
   try {
     const base = (opts?.baseUrl ?? defaultMarketBase()).replace(/\/+$/, '');
     const res = await f(`${base}/api/market/hazards?lat=${lat}&lon=${lon}`, { signal: ctrl.signal });
@@ -270,7 +270,7 @@ export interface LiveConditions {
 export async function fetchConditions(lat: number, lon: number, opts?: { fetch?: typeof fetch; timeoutMs?: number; baseUrl?: string }): Promise<LiveConditions | undefined> {
   const f = opts?.fetch ?? globalThis.fetch.bind(globalThis);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), opts?.timeoutMs ?? 6000);
+  const timer = setTimeout(() => ctrl.abort(), opts?.timeoutMs ?? 15000);
   try {
     const base = (opts?.baseUrl ?? defaultMarketBase()).replace(/\/+$/, '');
     const res = await f(`${base}/api/market/conditions?lat=${lat}&lon=${lon}`, { signal: ctrl.signal });
@@ -305,7 +305,7 @@ export interface GpuQuoteView {
 export async function fetchGpuBoard(opts?: { fetch?: typeof fetch; baseUrl?: string }): Promise<{ quotes: GpuQuoteView[]; asOf: string; source: string; note: string } | null> {
   const f = opts?.fetch ?? globalThis.fetch.bind(globalThis);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
+  const timer = setTimeout(() => ctrl.abort(), 20000);
   try {
     const base = (opts?.baseUrl ?? defaultMarketBase()).replace(/\/+$/, '');
     const res = await f(`${base}/api/market/gpus`, { signal: ctrl.signal });
