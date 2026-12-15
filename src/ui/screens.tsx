@@ -10,6 +10,7 @@ import { badgeOf, type DataPoint, type MarketSnapshot } from '../market/types';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import { money, pct, signedPct } from './fmt';
 import { auth, env, leaderboard } from './session';
+import { TRACKS, playTrackAt } from '../game/audio';
 import { BadgeTag, Logo, MixBar, Term } from './widgets';
 
 const DISCLAIMER = 'Educational simulation. Not financial advice. Figures marked OFFLINE (simulated) are illustrative seed values, not market data.';
@@ -57,10 +58,28 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
     setBusy(false);
   };
   return (
-    <main class="page">
-      <div class="card">
-        <Brand />
-        <p class="muted">Buy powered land. Build the energy mix and the industry it feeds. Keep the shared footprint from tipping over. Learn how the grid really works along the way.</p>
+    <main class="landing">
+      <section class="hero" aria-label="Powered Land Tycoon">
+        <div class="hero-art" role="img" aria-label="A city of towers, data centres and wind turbines on a small planet" />
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <img class="hero-logo" src="./art/logotype.png" alt="Powered Land Tycoon" />
+            <p class="tagline">Build the grid. Power the city. Win the market.</p>
+            <p class="lede">
+              An energy-empire builder on live, real-world market data. Buy powered land across the United States, build the power plants, mines, factories and AI data centres on it, and outplay rival firms while the town grows from a
+              village into a metropolis.
+            </p>
+            <div class="row hero-cta">
+              <a class="btn primary big" href="#play">
+                Play free in your browser
+              </a>
+              <a class="btn big glassbtn" href="https://github.com/davidtphung/OpenRCT2-DANCO/releases/latest" target="_blank" rel="noopener noreferrer" data-testid="mac-download">
+                Download for Mac
+              </a>
+            </div>
+          </div>
+      <div class="card signin" id="play">
+        <Brand small />
         {!sent ? (
           <form
             class="col"
@@ -128,9 +147,58 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
           {DISCLAIMER}
         </p>
       </div>
+        </div>
+      </section>
+      <section class="features" aria-label="Features">
+        {FEATURES.map((f) => (
+          <div class="feature" key={f.t}>
+            <div class="fi" aria-hidden="true">
+              {f.i}
+            </div>
+            <h3>{f.t}</h3>
+            <p>{f.d}</p>
+          </div>
+        ))}
+      </section>
+      <section class="ost" aria-label="Original soundtrack">
+        <img class="ost-cover" src="./art/ost-cover.jpg" alt="Powered Land Tycoon original game soundtrack cover" loading="lazy" />
+        <div class="ost-list">
+          <div class="eyebrow">Original game soundtrack</div>
+          <h2>{TRACKS.length} original tracks</h2>
+          <p class="dim">Analog-synth electronica, grand ambient, urban grooves, world fusion and one soulful city-jazz classic, studio-mastered for the game.</p>
+          <ol>
+            {TRACKS.map((t, i) => (
+              <li key={t.file}>
+                <button class="track" type="button" onClick={() => playTrackAt(i)} aria-label={`Play ${t.title}`}>
+                  <span class="ix">{i + 1}</span> {t.title}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+      <footer class="landing-foot">
+        <img src="./icons/logo-256.png" width={44} height={44} alt="" aria-hidden="true" />
+        <div>
+          Published by <b class="nlt143">NLT143 RESEARCH</b>. Created by{' '}
+          <a href="https://x.com/davidtphung" target="_blank" rel="noopener noreferrer">
+            David T Phung
+          </a>
+          . Licensed GPL-3.0-or-later. Original art and music.
+        </div>
+      </footer>
     </main>
   );
 }
+
+const FEATURES = [
+  { i: '⚡', t: 'Live market data', d: 'Real electricity, fuel and GPU prices from EIA, ERCOT, CAISO and Vast.ai set the market you start in.' },
+  { i: '🏙', t: 'Grow a city', d: 'Towns start as villages and grow with reliable power, jobs and goodwill. Blackouts shrink them.' },
+  { i: '☢', t: 'Build the energy mix', d: 'Nuclear, gas, wind, solar, storage, hydro and geothermal, each with honest costs and trade-offs.' },
+  { i: '🖥', t: 'Feed AI and industry', d: 'Data halls, GPU clusters, chip fabs and steel mills buy your megawatts and pay for reliability.' },
+  { i: '🌪', t: 'Weather and markets', d: 'Heat waves, storms, outages and protests, plus a daily market roll that pays the parcels you hold.' },
+  { i: '🎚', t: 'Simple or Pro', d: 'Learn the ropes with gentler rules, or play the full simulation and climb the leaderboard.' },
+];
 
 // ---------------------------------------------------------------- main menu
 
