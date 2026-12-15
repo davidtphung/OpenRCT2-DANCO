@@ -1,0 +1,83 @@
+{
+  "scale": 2,
+  "kinds": {
+    "house0": {
+      "head": 48
+    },
+    "house1": {
+      "head": 48
+    },
+    "house2": {
+      "head": 48
+    },
+    "house3": {
+      "head": 48
+    },
+    "house4": {
+      "head": 48
+    },
+    "house5": {
+      "head": 48
+    },
+    "shop0": {
+      "head": 48
+    },
+    "shop1": {
+      "head": 48
+    },
+    "shop2": {
+      "head": 48
+    },
+    "block0": {
+      "head": 90
+    },
+    "block1": {
+      "head": 90
+    },
+    "block2": {
+      "head": 90
+    },
+    "block3": {
+      "head": 90
+    },
+    "tower0": {
+      "head": 260
+    },
+    "tower1": {
+      "head": 260
+    },
+    "tower2": {
+      "head": 260
+    },
+    "tower3": {
+      "head": 260
+    },
+    "tree0": {
+      "head": 60
+    },
+    "tree1": {
+      "head": 60
+    },
+    "tree2": {
+      "head": 60
+    },
+    "tree3": {
+      "head": 60
+    },
+    "palm": {
+      "head": 60
+    },
+    "cactus": {
+      "head": 60
+    },
+    "scrub": {
+      "head": 60
+    },
+    "rock0": {
+      "head": 30
+    },
+    "rock1": {
+      "head": 30
+    }
+  }
+}
