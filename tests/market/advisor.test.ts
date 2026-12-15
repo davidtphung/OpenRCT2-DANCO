@@ -97,3 +97,22 @@ describe('built-in advisor answers', () => {
     expect(text).toContain('Power price');
   });
 });
+
+describe('advisor key and model choice', () => {
+  it('cleans a pasted key and ranks well-known free chat models first', async () => {
+    const { cleanKey, rankModels } = await import('../../server/market/advisor');
+    expect(cleanKey('\u201csk-or-v1-abc123\u201d\u200b\n')).toBe('sk-or-v1-abc123');
+    expect(cleanKey(' "sk-or-v1-xyz" ')).toBe('sk-or-v1-xyz');
+    const ranked = rankModels([
+      { id: 'scaledown/toolcall-fast:free', context_length: 32000 },
+      { id: '~recursive/flint-latest:free', context_length: 64000 },
+      { id: 'meta/muse-ember-1.1:free', context_length: 32000 },
+      { id: 'qwen/qwen3-235b-a22b:free', context_length: 40000 },
+      { id: 'meta-llama/llama-3.3-70b-instruct:free', context_length: 65000 },
+    ]);
+    expect(ranked[0]).toBe('meta-llama/llama-3.3-70b-instruct:free');
+    expect(ranked[1]).toBe('qwen/qwen3-235b-a22b:free');
+    expect(ranked).not.toContain('scaledown/toolcall-fast:free');
+    expect(ranked).not.toContain('~recursive/flint-latest:free');
+  });
+});

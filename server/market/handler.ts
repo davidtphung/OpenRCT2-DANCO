@@ -181,7 +181,7 @@ async function route(name: string, url: URL, ctx: MarketContext, env: Env = {}):
     {
       // Free models only, tried in this order; the first is the one normally answering.
       const configured = !!env['OPENROUTER_API_KEY']?.trim();
-      const models = configured ? await advisorModels(env, (i, init) => globalThis.fetch(i, init), Date.now()) : [];
+      const models = configured ? await advisorModels(env, (i, init) => globalThis.fetch(i, init), Date.now(), url.searchParams.get('all') === '1') : [];
       return json(200, { configured, models, freeOnly: !env['OPENROUTER_MODEL']?.trim() }, NO_STORE);
     }
     case 'gpus': {

@@ -4,6 +4,9 @@ Build America's power: buy land with a grid connection, power data centers and f
 real energy mix priced by live market data, and grow a city, with a Chief of Staff who runs the
 numbers or plays the game for you.
 
+**Mission:** help people learn to navigate compute markets, build real estate and develop energized
+land, by playing.
+
 **Play:** https://poweredlandtycoon.com · Published by **NLT143 RESEARCH** · Created by
 [David T Phung](https://x.com/davidtphung) · Copyright (c) 2026, all rights reserved.
 

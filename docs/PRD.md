@@ -10,6 +10,10 @@ Version: 15 December 2026. Status of each requirement: **Live** (shipped at powe
 factories with a real energy mix priced by live market data, and grow a city, with a Chief of Staff
 who runs the numbers or plays the game for you.
 
+**Mission.** Help people learn to navigate compute markets, build real estate and develop energized
+land: finding powered sites, connecting them, pricing power and compute, and turning them into
+businesses, by playing.
+
 **Who it is for.** Players of city builders and tycoon games; students and teachers learning how
 electricity markets work; energy, data-center and infrastructure professionals who want a sandbox
 that respects real numbers.

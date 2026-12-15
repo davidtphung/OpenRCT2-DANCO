@@ -5299,7 +5299,21 @@ var OPENROUTER = {
   modelTtlMs: 6 * 3600 * 1e3,
   perIpPerHour: 30
 };
-var PREFERRED = ["llama-3.3-70b", "deepseek-chat", "deepseek-v3", "qwen3", "qwen-2.5-72b", "gemma-3", "mistral-small", "llama-4", "gpt-oss"];
+var PREFERRED = ["llama-4", "llama-3.3-70b", "deepseek-v3", "deepseek-chat", "qwen3", "gpt-oss", "qwen-2.5-72b", "gemma-3", "mistral-small", "nemotron", "glm", "kimi", "mistral", "gemma", "llama"];
+var KNOWN_ORGS = ["meta-llama/", "deepseek/", "qwen/", "openai/", "google/", "mistralai/", "nvidia/", "z-ai/", "moonshotai/", "microsoft/"];
+var SKIP = /^~|embed|toolcall|guard|moderat|rerank|whisper|tts|image|vision-only|audio|lyria|music/i;
+function cleanKey(raw) {
+  return (raw ?? "").replace(/[^\x21-\x7e]/g, "").replace(/^["']+|["']+$/g, "");
+}
+function rankModels(models) {
+  const score = (id) => {
+    const l = id.toLowerCase();
+    const fam = PREFERRED.findIndex((p) => l.includes(p));
+    const org = KNOWN_ORGS.some((o) => l.startsWith(o)) ? 0 : 1;
+    return (fam < 0 ? 50 : fam) + org * 100 + (l.includes("r1") || l.includes("think") ? 20 : 0);
+  };
+  return models.filter((m) => !SKIP.test(m.id)).sort((a, b) => score(a.id) - score(b.id) || (b.context_length ?? 0) - (a.context_length ?? 0)).map((m) => m.id);
+}
 var modelCache = null;
 var hits = /* @__PURE__ */ new Map();
 var AdvisorError = class extends Error {
@@ -5313,11 +5327,11 @@ function codexDigest() {
   const list = Array.isArray(codex_default) ? codex_default : [];
   return list.filter((e) => e.title && e.summary).map((e) => `- ${e.title}: ${e.summary}`).join("\n");
 }
-async function advisorModels(env, fetchFn, now) {
+async function advisorModels(env, fetchFn, now, all = false) {
   const preferred = env["OPENROUTER_MODEL"]?.trim();
   if (preferred) return [preferred];
   try {
-    return (await freeModels(fetchFn, now)).slice(0, 4);
+    return (await freeModels(fetchFn, now)).slice(0, all ? 60 : 4);
   } catch {
     return [];
   }
@@ -5328,11 +5342,7 @@ async function freeModels(fetchFn, now) {
   if (!res.ok) throw new AdvisorError(502, `model list HTTP ${res.status}`);
   const body = await res.json();
   const free = (body.data ?? []).filter((m) => m.id && (m.id.endsWith(":free") || Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0) && (m.context_length ?? 0) >= 16e3);
-  const rank = (id) => {
-    const i = PREFERRED.findIndex((p) => id.toLowerCase().includes(p));
-    return i < 0 ? 99 : i;
-  };
-  const ids = free.map((m) => m.id).sort((a, b) => rank(a) - rank(b));
+  const ids = rankModels(free.map((m) => ({ id: m.id, context_length: m.context_length })));
   modelCache = { at: now, ids };
   return ids;
 }
@@ -5344,7 +5354,7 @@ function rateLimit(ip, now) {
   if (hits.size > 5e3) hits.clear();
 }
 async function askAdvisor(input, env, ip, fetchFn, now) {
-  const key = env["OPENROUTER_API_KEY"]?.trim();
+  const key = cleanKey(env["OPENROUTER_API_KEY"]);
   if (!key) throw new AdvisorError(503, "not-configured");
   const question = typeof input.question === "string" ? input.question.trim().slice(0, 600) : "";
   if (question.length < 2) throw new AdvisorError(400, "Ask a question.");
@@ -6975,7 +6985,7 @@ async function route(name, url, ctx, env = {}) {
       return ratecard(ctx, regionParam(ctx.seed(), url));
     case "advisor": {
       const configured = !!env["OPENROUTER_API_KEY"]?.trim();
-      const models = configured ? await advisorModels(env, (i, init) => globalThis.fetch(i, init), Date.now()) : [];
+      const models = configured ? await advisorModels(env, (i, init) => globalThis.fetch(i, init), Date.now(), url.searchParams.get("all") === "1") : [];
       return json(200, { configured, models, freeOnly: !env["OPENROUTER_MODEL"]?.trim() }, NO_STORE);
     }
     case "gpus": {

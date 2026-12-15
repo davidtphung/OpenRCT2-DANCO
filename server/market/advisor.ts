@@ -18,7 +18,30 @@ export const OPENROUTER = {
 } as const;
 
 /** Families that answer game questions well, most preferred first (matched against model ids). */
-const PREFERRED = ['llama-3.3-70b', 'deepseek-chat', 'deepseek-v3', 'qwen3', 'qwen-2.5-72b', 'gemma-3', 'mistral-small', 'llama-4', 'gpt-oss'];
+const PREFERRED = ['llama-4', 'llama-3.3-70b', 'deepseek-v3', 'deepseek-chat', 'qwen3', 'gpt-oss', 'qwen-2.5-72b', 'gemma-3', 'mistral-small', 'nemotron', 'glm', 'kimi', 'mistral', 'gemma', 'llama'];
+/** Well-known model makers, preferred over unknown ones when no family matches. */
+const KNOWN_ORGS = ['meta-llama/', 'deepseek/', 'qwen/', 'openai/', 'google/', 'mistralai/', 'nvidia/', 'z-ai/', 'moonshotai/', 'microsoft/'];
+/** Not general chat models (aliases, tool-callers, safety filters, embeddings, media). */
+const SKIP = /^~|embed|toolcall|guard|moderat|rerank|whisper|tts|image|vision-only|audio|lyria|music/i;
+
+/** The key as stored, minus anything that cannot be part of a key (stray quotes, invisible characters, line breaks). */
+export function cleanKey(raw: string | undefined): string {
+  return (raw ?? '').replace(/[^\x21-\x7e]/g, '').replace(/^["']+|["']+$/g, '');
+}
+
+/** Orders free models: preferred families first, then well-known makers, then by context length. */
+export function rankModels(models: { id: string; context_length?: number }[]): string[] {
+  const score = (id: string) => {
+    const l = id.toLowerCase();
+    const fam = PREFERRED.findIndex((p) => l.includes(p));
+    const org = KNOWN_ORGS.some((o) => l.startsWith(o)) ? 0 : 1;
+    return (fam < 0 ? 50 : fam) + org * 100 + (l.includes('r1') || l.includes('think') ? 20 : 0);
+  };
+  return models
+    .filter((m) => !SKIP.test(m.id))
+    .sort((a, b) => score(a.id) - score(b.id) || (b.context_length ?? 0) - (a.context_length ?? 0))
+    .map((m) => m.id);
+}
 
 let modelCache: { at: number; ids: string[] } | null = null;
 const hits = new Map<string, number[]>();
@@ -41,11 +64,11 @@ function codexDigest(): string {
 }
 
 /** The free models the advisor will try, in order (for the "which model" label). Empty when unknown. */
-export async function advisorModels(env: Record<string, string | undefined>, fetchFn: typeof fetch, now: number): Promise<string[]> {
+export async function advisorModels(env: Record<string, string | undefined>, fetchFn: typeof fetch, now: number, all = false): Promise<string[]> {
   const preferred = env['OPENROUTER_MODEL']?.trim();
   if (preferred) return [preferred];
   try {
-    return (await freeModels(fetchFn, now)).slice(0, 4);
+    return (await freeModels(fetchFn, now)).slice(0, all ? 60 : 4);
   } catch {
     return [];
   }
@@ -57,11 +80,7 @@ async function freeModels(fetchFn: typeof fetch, now: number): Promise<string[]>
   if (!res.ok) throw new AdvisorError(502, `model list HTTP ${res.status}`);
   const body = (await res.json()) as { data?: { id?: string; pricing?: { prompt?: string; completion?: string }; context_length?: number }[] };
   const free = (body.data ?? []).filter((m) => m.id && (m.id.endsWith(':free') || (Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0)) && (m.context_length ?? 0) >= 16000);
-  const rank = (id: string) => {
-    const i = PREFERRED.findIndex((p) => id.toLowerCase().includes(p));
-    return i < 0 ? 99 : i;
-  };
-  const ids = free.map((m) => m.id!).sort((a, b) => rank(a) - rank(b));
+  const ids = rankModels(free.map((m) => ({ id: m.id!, context_length: m.context_length })));
   modelCache = { at: now, ids };
   return ids;
 }
@@ -86,7 +105,7 @@ export async function askAdvisor(
   fetchFn: typeof fetch,
   now: number,
 ): Promise<AdvisorAnswer> {
-  const key = env['OPENROUTER_API_KEY']?.trim();
+  const key = cleanKey(env['OPENROUTER_API_KEY']);
   if (!key) throw new AdvisorError(503, 'not-configured');
   const question = typeof input.question === 'string' ? input.question.trim().slice(0, 600) : '';
   if (question.length < 2) throw new AdvisorError(400, 'Ask a question.');
