@@ -14,6 +14,7 @@ import { makeEnv, stepGrid, utilityPlanning } from './grid';
 import { applyIndustry, dailyIndustry, firmDemand, monthlyIndustry } from './industry';
 import { dailyGpus } from './gpus';
 import { stepRivalryDaily } from './rivalry';
+import { aiCompete, monthlyLeague } from './league';
 import { marketRoll, stepContractsDaily, stepMarketDaily } from './market';
 import { stepTradeDaily } from './trade';
 import { DAYS_PER_MONTH, DAYS_PER_YEAR, type GameState } from './types';
@@ -52,6 +53,7 @@ export function stepTick(state: GameState): void {
     stepContractsDaily(state);
     stepTradeDaily(state);
     stepRivalryDaily(state);
+    aiCompete(state);
     stepFootprintDaily(state);
     stepOverlaysDaily(state);
     stepWaterDealsDaily(state);
@@ -63,6 +65,7 @@ export function stepTick(state: GameState): void {
     if ((day + 1) % DAYS_PER_MONTH === 0) {
       monthlyIndustry(state, env);
       monthlyFinance(state);
+      monthlyLeague(state);
       utilityPlanning(state);
     }
     if ((day + 1) % DAYS_PER_YEAR === 0) state.grid.growth *= 1.015;

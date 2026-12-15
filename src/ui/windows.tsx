@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import codex from '@data/codex.json';
 import {
   BAL,
+  leagueTable,
+  type LeagueRow,
   permitPenalty,
   RIVAL_OPS,
   rivalOpBlocked,
@@ -115,7 +117,7 @@ function LandWin(props: WP & { onSelect: (id: number) => void }) {
   const [filter, setFilter] = useState<'sale' | 'mine' | 'all'>(s.parcels.some((p) => p.owner === 0) ? 'all' : 'sale');
   const day = dayOf(s.tick);
   const rows = s.parcels
-    .filter((p) => p.owner !== -2 && (filter === 'all' || (filter === 'sale' ? p.owner === -1 : p.owner === 0)))
+    .filter((p) => p.owner !== -2 && (filter === 'all' || (filter === 'sale' ? p.owner === -1 || (!!p.listing && p.owner > 0) : p.owner === 0)))
     .sort((a, b) => (a.owner === 0 ? -1 : 0) - (b.owner === 0 ? -1 : 0) || (b.auction ? 1 : 0) - (a.auction ? 1 : 0) || b.gridMW - a.gridMW);
   return (
     <Win title="Land office" onClose={props.onClose} width={640} id="land">
@@ -158,7 +160,14 @@ function LandWin(props: WP & { onSelect: (id: number) => void }) {
                     {Math.round(p.solar * 100)}/{Math.round(p.wind * 100)}/{Math.round(p.heat * 100)}
                   </td>
                   <td class="right num">
-                    {owner ? (
+                    {owner && p.listing && p.owner !== 0 ? (
+                      <span title={`Listed for resale by ${owner.name}`} data-testid="listing-row">
+                        {money(p.listing.price)}{' '}
+                        <span class="tag" style={{ borderColor: owner.color }}>
+                          {s.buildings.some((b) => b.parcel === p.id) ? 'SITE' : 'RESALE'} {owner.short}
+                        </span>
+                      </span>
+                    ) : owner ? (
                       <span>
                         <i class="swatch" style={{ background: owner.color }} />
                         {owner.short}
@@ -1381,6 +1390,61 @@ function TownWin(props: WP) {
 
 // ---------------------------------------------------------------- goals
 
+/** Every company side by side: you, the energy companies and the land companies. Leaders are starred. */
+function League(props: { game: Game }) {
+  const rows = leagueTable(props.game.state);
+  const best = (k: 'powerMW' | 'computeMW' | 'gridMW' | 'netWorth') => Math.max(...rows.map((r) => r[k]));
+  const star = (r: LeagueRow, k: 'powerMW' | 'computeMW' | 'gridMW' | 'netWorth') => (r[k] > 0 && r[k] === best(k) ? ' ★' : '');
+  return (
+    <>
+      <h3 style={{ marginTop: '10px' }}>League table</h3>
+      <div class="table-scroll">
+        <table data-testid="league">
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th class="right">Power</th>
+              <th class="right">Compute</th>
+              <th class="right">Land</th>
+              <th class="right">Net worth</th>
+              <th class="right">VP</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.firm} class={r.kind === 'you' ? 'me' : ''}>
+                <td>
+                  <i class="swatch" style={{ background: r.color }} />
+                  {r.name} <span class="tag">{r.kind === 'you' ? 'you' : r.kind === 'land' ? 'land' : 'energy'}</span>
+                </td>
+                <td class="right num">
+                  {mw(r.powerMW)}
+                  {star(r, 'powerMW')}
+                </td>
+                <td class="right num">
+                  {mw(r.computeMW)}
+                  {star(r, 'computeMW')}
+                </td>
+                <td class="right num">
+                  {r.parcels} · {r.gridMW} MW{star(r, 'gridMW')}
+                </td>
+                <td class="right num">
+                  {money(r.netWorth)}
+                  {star(r, 'netWorth')}
+                </td>
+                <td class="right num">
+                  <b>{r.vp}</b>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="dim">Land = parcels owned and their total grid allotment. Land companies cannot win on points: they compete with you for parcels, then sell them on.</p>
+    </>
+  );
+}
+
 function GoalsWin(props: WP & { onReport: () => void }) {
   const s = props.game.state;
   const scen = scenarioOf(s.cfg.scenarioId);
@@ -1406,6 +1470,7 @@ function GoalsWin(props: WP & { onReport: () => void }) {
           </div>
         );
       })}
+      <League game={props.game} />
       <h3 style={{ marginTop: '10px' }}>
         <Term id="victory-paths" onLearn={props.onLearn}>Victory points</Term>
       </h3>

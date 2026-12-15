@@ -987,6 +987,18 @@ function ParcelPanel(props: { state: GameState; p: Parcel; game: Game; onLearn: 
           </>
         )}
       </dl>
+      {p.listing && owner && p.owner !== 0 && (
+        <div class="col" style={{ marginTop: '8px' }} data-testid="listing">
+          <div class="note">
+            <b>{owner.name}</b> is selling this parcel for <b>{money(p.listing.price)}</b>
+            {s.buildings.some((b) => b.parcel === p.id) ? ' as a shovel-ready site: the substation comes with it' : ''}
+            {p.queueMW > 0 ? `, plus a +${p.queueMW} MW grid upgrade already in the queue` : ''}. Unsold land sits at about {money(p.price)}.
+          </div>
+          <button class="btn primary" onClick={() => game.exec({ t: 'buyListing', firm: 0, parcel: p.id })} data-testid="buy-listing">
+            Buy from {owner.short} for {money(p.listing.price)}
+          </button>
+        </div>
+      )}
       {p.owner === -1 && (
         <div class="col" style={{ marginTop: '8px' }}>
           {p.auction && (

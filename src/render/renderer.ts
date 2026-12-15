@@ -502,6 +502,14 @@ export class Renderer {
           ctx.setLineDash([]);
           ctx.stroke();
         }
+        if (p.listing && owner) {
+          ctx.strokeStyle = '#f2c14e';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([3, 6]);
+          ctx.lineDashOffset = -(now / 90) % 9;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
         if (p.auction) {
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 2;

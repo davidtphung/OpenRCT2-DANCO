@@ -464,3 +464,6 @@ tr.clickable:hover td { background: var(--accent-soft); }
 .compete-op p { margin: 4px 0; }
 .compete-op.covert { border-color: rgba(179, 64, 31, 0.35); background: rgba(179, 64, 31, 0.04); }
 .compete-op.locked { opacity: 0.6; }
+
+/* ---------------------------------------------------------------- league table */
+[data-testid="league"] tr.me td { background: var(--accent-soft); font-weight: 600; }

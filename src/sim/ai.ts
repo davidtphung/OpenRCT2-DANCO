@@ -15,6 +15,7 @@ import { TOKEN_PIPS } from './mapgen';
 import { chance } from './rng';
 import { BState, Tile, type Firm, type GameState, type Parcel, type RivalDef } from './types';
 import { dayOf } from './weather';
+import { aiConsiderListing, thinkLand } from './land';
 
 const COOL_FACTOR: Record<string, number> = { air: 1, liquid: 0.6, gpu: 0.5 };
 
@@ -152,7 +153,8 @@ function think(state: GameState, firm: Firm, def: RivalDef): void {
   const pl = plans(state, firm, d);
   const bidding = state.parcels.some((p) => p.auction?.highFirm === firm.id);
   if ((pl.freeTiles < 16 || firm.ai!.wantParcel > 0) && mine.length < 7 && !bidding) {
-    buyLand(state, firm, def);
+    // A listed, ready site from a land company can beat waiting on an auction.
+    if (!aiConsiderListing(state, firm, (p) => parcelScore(def, p) * Math.sqrt(Math.max(1, p.price / 8e6)))) buyLand(state, firm, def);
     firm.ai!.wantParcel = 0;
   }
 
@@ -247,7 +249,8 @@ export function stepAiDaily(state: GameState): void {
     if (day < firm.ai.nextThinkDay) continue;
     const def = RIVAL[firm.defId];
     if (!def) continue;
-    think(state, firm, def);
+    if (def.personality === 'land') thinkLand(state, firm, def);
+    else think(state, firm, def);
     firm.ai.nextThinkDay = day + Math.round((3 + (firm.id % 3)) / handicap);
   }
   // Keep rival sites running: nothing is switched off or left broken by choice.

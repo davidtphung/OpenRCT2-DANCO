@@ -12,6 +12,7 @@ import { derived } from './derived';
 import { doLoan } from './economy';
 import { doBuyGpus, doGpuContract, doSellGpus } from './gpus';
 import { doRivalOp } from './rivalry';
+import { doBuyListing } from './land';
 import { doCloseFuture, doContract, doFuture, doPpa, doTrade } from './market';
 import { doAlliance, doAnswerOffer, doEmbargo, doOffer, doPact } from './trade';
 import type { CmdResult, Command, GameState } from './types';
@@ -125,6 +126,8 @@ function run(state: GameState, cmd: Command): CmdResult {
       return doGpuContract(state, cmd.firm, cmd.chip, cmd.months);
     case 'rivalOp':
       return doRivalOp(state, cmd.firm, cmd.target, cmd.op);
+    case 'buyListing':
+      return doBuyListing(state, cmd.firm, cmd.parcel);
     case 'tutorial':
       state.tutorialStep = cmd.step;
       return { ok: true, msg: '' };

@@ -274,6 +274,11 @@ function runActionsInner(game: Game, actions: AgentAction[], openWin?: (id: stri
           add(false, 'No affordable parcel with a good grid allotment right now.');
           break;
         }
+        if (p.listing && p.owner > 0) {
+          const r = game.exec({ t: 'buyListing', firm: 0, parcel: p.id }, !liveMode);
+          add(r.ok, r.msg);
+          break;
+        }
         const r = game.exec({ t: 'bid', firm: 0, parcel: p.id, amount: minBid(p) }, !liveMode);
         add(r.ok, r.msg || `Bid ${money(minBid(p))} on parcel #${p.id} (${p.gridMW} MW allotment).`);
         if (r.ok && game.renderer) game.renderer.centerOn(p.x0 + PARCEL_SIZE / 2, p.y0 + PARCEL_SIZE / 2);

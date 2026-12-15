@@ -5,6 +5,9 @@
 // live markets say. Pure functions of GameState; no network. The same briefing is sent to the AI
 // Chief of Staff (OpenRouter) as grounded context, so the AI reasons from real numbers.
 
+import { leagueTable } from '../sim/league';
+import { listings } from '../sim/land';
+import { parcelName } from '../sim/build';
 import { CHIPS, chipEconomics, gpuFleet, gpuRoom } from '../sim/gpus';
 import {
   BAL,
@@ -441,6 +444,17 @@ export function cityText(s: GameState): string {
   return `${regionOf(s.cfg.regionId).town}: ${townLabel(size)} (${Math.round(size * 100)}% grown). Town power demand is ${(townDemandFactor(s) * 100).toFixed(0)}% of a full city's. Public opinion of you: ${s.firms[0]!.opinion.toFixed(0)}/100 (it speeds or slows every permit).`;
 }
 
+/** Where you stand against every rival, and the land on offer from land companies. */
+export function competitionText(s: GameState): string {
+  const rows = leagueTable(s);
+  const lines = rows.map((r, i) => `${i + 1}. ${r.name}${r.kind === 'you' ? ' (you)' : r.kind === 'land' ? ' (land company)' : ''}: ${r.vp} VP, net worth ${money(r.netWorth)}, power ${r.powerMW.toFixed(0)} MW, compute ${r.computeMW.toFixed(0)} MW, land ${r.parcels} parcels / ${r.gridMW} MW`);
+  const ls = listings(s).filter((p) => p.owner !== 0).slice(0, 4);
+  const sale = ls.length
+    ? `Listed for resale: ${ls.map((p) => `${parcelName(p)} (${p.gridMW + p.queueMW} MW) ${money(p.listing!.price)} from ${s.firms[p.owner]!.short}${s.buildings.some((b) => b.parcel === p.id) ? ', substation included' : ''}`).join('; ')}.`
+    : 'No parcels listed for resale right now.';
+  return [...lines, sale].join('\n');
+}
+
 // ---------------------------------------------------------------- briefing and routing
 
 /** The compute market and the firm's own chips. */
@@ -478,6 +492,8 @@ export function chiefBriefing(s: GameState): string {
     marketsText(s),
     'COMPUTE AND CHIPS',
     computeText(s),
+    'COMPETITION',
+    competitionText(s),
     'THE TOWN',
     cityText(s),
     'BEST NEW INVESTMENTS AT TODAY’S PRICES (10-year NPV)',
@@ -497,6 +513,7 @@ export function chiefAnswer(s: GameState, question: string): string | null {
     return bets.length ? `At today's prices, ranked by 10-year NPV:\n${bets.map((m, i) => `${i + 1}. ${m.name}: ${money(m.capex)}, online ${m.timeline.onlineDate}, ${money(m.net)} a year, payback ${m.paybackYears!.toFixed(1)} years`).join('\n')}` : 'Nothing pays back on its own at today’s prices. Look at Trade or wait for prices to move.';
   }
   if (/\b(gpu|chip|a100|h100|h200|b200|b300|accelerator)s?\b|compute market|gpu.?hours?/.test(q)) return computeText(s);
+  if (/rival|competitor|competition|league|rank|standings|who is (winning|ahead)|land compan|fenwick|gridstone|listing|resale|shovel.?ready/.test(q)) return competitionText(s);
   if (/contract|ppa|lease|tenant|hedge|future|supply deal/.test(q)) return contractsText(s);
   if (asksTime || /under construction|projects|building now|in progress/.test(q)) return projectsText(s);
   if (/how am i doing|profit|revenue|cash|money|runway|finances|p&l|earnings|returns?|margin|net worth|loan|debt/.test(q)) return returnsText(s);

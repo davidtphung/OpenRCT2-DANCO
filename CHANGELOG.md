@@ -3,6 +3,13 @@
 All notable changes to Powered Land Tycoon. Newest first. Each entry says what
 works, what is reduced or stubbed, and how to run it.
 
+## 2026-12-15: Land companies and the league table
+
+- Works: two land companies join new games (not tutorials or labs). **Fenwick Acreage**, a speculator, buys powered parcels early (often outbidding you), holds at most six, and lists them for resale at a markup. **Gridstone Sites**, a developer, builds a substation and pays for a +100 MW grid upgrade, then sells shovel-ready sites at a premium. Listings show in the Land office and on the map (gold dashed border); buy from the parcel panel. Buildings and queued grid upgrades transfer with the parcel; prices come down slowly if unsold; energy rivals buy listings too. The energy rivals drawn for a seed are unchanged.
+- Works: **league table** in Goals (power capacity, compute, land, net worth, VP; leaders starred) and month-end news when a company overtakes you or you overtake one.
+- Works: **rivals push back** once you lead them by 2+ victory points: aggressive energy companies lobby against your permits or poach your tenants; Magpie may try a cyberattack (a security operations center stops most of it; it can be fined if traced).
+- Chief of Staff: competition brief and routing ("who is winning", "land companies", "shovel-ready"); orders can buy a listed parcel. Unit and Playwright tests.
+
 ## 2026-12-15: Compute market and competitive moves
 
 - Works: **Compute market** window (X, or Buy chips on an AI compute hall). Own A100, H100, H200, B200 and B300 chips in your AI compute halls and rent them by the GPU-hour: price board ranked by earnings per MW, buy screen (cost, power, arrival date, payback), fleet with 6/12/24-month contracts and used resale, plain-language guide. Chips arrive after a lead time, suppliers cap each order, prices fall yearly as newer chips arrive, and tenants are bought out when you need their space. Real-World Mode starts each chip from the live Vast.ai median. Chief of Staff: Chips brief, "buy 2000 b300s", contract orders; Autopilot fills empty AI hall space with the best chip per MW. Unit and Playwright tests.

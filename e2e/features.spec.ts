@@ -158,5 +158,9 @@ test('Compute market: chip prices, the buy screen and the Chief of Staff chips b
   await expect(page.getByTestId('compete')).toContainText('EMP strike');
   await expect(page.getByTestId('op-lobby')).toBeDisabled();
   await expect(page.getByTestId('op-emp')).toBeDisabled();
+  // The league table lists the land companies alongside the energy rivals.
+  await page.getByTestId('win-goals').click();
+  await expect(page.getByTestId('league')).toContainText('Fenwick Acreage');
+  await expect(page.getByTestId('league')).toContainText('Gridstone Sites');
   expect(errors).toEqual([]);
 });

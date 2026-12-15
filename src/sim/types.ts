@@ -183,7 +183,9 @@ export interface RivalDef {
   name: string;
   short: string;
   color: string;
-  personality: 'fossil' | 'nuclear' | 'renewables' | 'opportunist';
+  personality: 'fossil' | 'nuclear' | 'renewables' | 'opportunist' | 'land';
+  /** Land companies only: buy-and-hold speculator or powered-site developer. */
+  landStyle?: 'speculator' | 'developer';
   motto: string;
   about: string;
   plantOrder: string[];
@@ -281,6 +283,8 @@ export interface Parcel {
   owner: number;
   price: number;
   auction: Auction | null;
+  /** Offered for resale by its owner (land companies): asking price, day listed or last repriced, cost basis. */
+  listing?: { price: number; since: number; basis: number } | null;
 }
 
 // ---------------------------------------------------------------- buildings
@@ -663,6 +667,8 @@ export interface GameConfig {
   baseline: MarketBaseline;
   /** Simple or Pro. Absent in saves made before levels existed (played as Pro). */
   level?: Level;
+  /** Land companies compete for parcels (new games from the menu; off in tutorials and labs). */
+  landCompanies?: boolean;
 }
 
 export type Level = 'simple' | 'pro';
@@ -750,7 +756,8 @@ export type Command =
   | { t: 'buyGpus'; firm: number; chip: string; qty: number }
   | { t: 'sellGpus'; firm: number; chip: string; qty: number }
   | { t: 'gpuContract'; firm: number; chip: string; months: number }
-  | { t: 'rivalOp'; firm: number; target: number; op: 'lobby' | 'poach' | 'cyber' | 'emp' };
+  | { t: 'rivalOp'; firm: number; target: number; op: 'lobby' | 'poach' | 'cyber' | 'emp' }
+  | { t: 'buyListing'; firm: number; parcel: number };
 
 export interface CmdResult {
   ok: boolean;

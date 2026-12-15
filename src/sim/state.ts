@@ -2,7 +2,7 @@
 // New-game setup: generate the map, seat the firms, build the regional fleet,
 // calibrate prices to the market baseline and initialise the shared footprint.
 
-import { BAL, PLAYER_COLOR, region as regionOf, RIVALS, RIVAL, scenario as scenarioOf, SEED_DATE, COMMODITIES, TECHS } from './data';
+import { BAL, LAND_COMPANIES, PLAYER_COLOR, region as regionOf, RIVALS, RIVAL, scenario as scenarioOf, SEED_DATE, COMMODITIES, TECHS } from './data';
 import { TOWN_START } from './town';
 import { levelOf } from './level';
 import { stepOverlaysDaily, initFootprint } from './community';
@@ -33,6 +33,8 @@ const RIVAL_STOCK: Record<string, Record<string, number>> = {
   nuclear: { uranium: 60000, steel: 3500, copper: 250, helium: 2000, water: 2000 },
   renewables: { silicon: 300000, aluminum: 900, rareEarths: 30000, copper: 300, carbon: 60000, batteries: 20 },
   opportunist: { copper: 400, lithium: 250, racks: 40, components: 50, steel: 2000, gpu: 400000 },
+  // Land companies trade parcels, not commodities.
+  land: {},
 };
 
 function makeFirm(id: number, n: number, opts: { defId: string; name: string; short: string; color: string; personality: string; isPlayer: boolean; cash: number; techs: string[] }): Firm {
@@ -51,7 +53,7 @@ function makeFirm(id: number, n: number, opts: { defId: string; name: string; sh
     techs: [...opts.techs],
     researching: null,
     researchPts: 0,
-    rdBudgetDay: 30000,
+    rdBudgetDay: opts.personality === 'land' ? 0 : 30000,
     ppaMW: 0,
     ppaPrice: 0,
     ppaUntilDay: 0,
@@ -114,7 +116,9 @@ export function newGame(cfg: GameConfig): GameState {
   const rng = makeRng(cfg.seed);
   const { map, parcels } = generateMap(reg, cfg.seed);
 
-  const rivalIds = Array.isArray(scen.rivals) ? scen.rivals : shuffle(rng, RIVALS.map((r) => r.id)).slice(0, scen.rivals);
+  const energyIds = Array.isArray(scen.rivals) ? scen.rivals : shuffle(rng, RIVALS.map((r) => r.id)).slice(0, scen.rivals);
+  const landIds = cfg.landCompanies && scen.kind !== 'tutorial' && scen.kind !== 'teacher' ? LAND_COMPANIES.map((r) => r.id) : [];
+  const rivalIds = [...energyIds, ...landIds];
   const n = 1 + rivalIds.length;
   const techs = scen.allTech ? TECHS.map((t) => t.id) : [];
   const lv = levelOf({ cfg });

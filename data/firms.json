@@ -1,42 +1,218 @@
 {
-  "_meta": { "note": "Rival firms are fictional. Colors follow the Okabe-Ito colorblind-safe palette. Behavior is deterministic for a given seed." },
+  "_meta": {
+    "note": "Rival firms are fictional. Colors follow the Okabe-Ito colorblind-safe palette. Behavior is deterministic for a given seed."
+  },
   "playerColor": "#56B4E9",
   "rivals": [
     {
-      "id": "ironvale", "name": "Ironvale Energy", "short": "IRV", "color": "#D55E00", "personality": "fossil",
+      "id": "ironvale",
+      "name": "Ironvale Energy",
+      "short": "IRV",
+      "color": "#D55E00",
+      "personality": "fossil",
       "motto": "Reliable megawatts, today.",
       "about": "Builds gas and coal first because they are cheap, fast and dispatchable. Turns to carbon capture only when the carbon price bites.",
-      "plantOrder": ["gaspeaker", "gascc", "coal", "gascc", "battery", "gascc"],
-      "techOrder": ["demand-response", "forecasting", "ccs", "methane-capture", "liquid-cooling", "automation", "trading-desk"],
-      "landPrefs": { "gas": 2, "coal": 2, "wind": 0.2, "solar": 0.2, "heat": 0.1, "river": 0.3, "grid": 1.2 },
-      "aggression": 0.7, "tradeMargin": 0.12, "pactWillingness": 0.15, "rdShare": 0.04
+      "plantOrder": [
+        "gaspeaker",
+        "gascc",
+        "coal",
+        "gascc",
+        "battery",
+        "gascc"
+      ],
+      "techOrder": [
+        "demand-response",
+        "forecasting",
+        "ccs",
+        "methane-capture",
+        "liquid-cooling",
+        "automation",
+        "trading-desk"
+      ],
+      "landPrefs": {
+        "gas": 2,
+        "coal": 2,
+        "wind": 0.2,
+        "solar": 0.2,
+        "heat": 0.1,
+        "river": 0.3,
+        "grid": 1.2
+      },
+      "aggression": 0.7,
+      "tradeMargin": 0.12,
+      "pactWillingness": 0.15,
+      "rdShare": 0.04
     },
     {
-      "id": "atomwright", "name": "Atomwright Power", "short": "ATW", "color": "#CC79A7", "personality": "nuclear",
+      "id": "atomwright",
+      "name": "Atomwright Power",
+      "short": "ATW",
+      "color": "#CC79A7",
+      "personality": "nuclear",
       "motto": "Build once, run for sixty years.",
       "about": "Saves up for reactors and bridges with gas while licenses crawl through review. Patient, cash-hungry, very reliable once running.",
-      "plantOrder": ["gascc", "nuclear", "battery", "smr", "smr", "nuclear"],
-      "techOrder": ["nuclear-ops", "smr", "fuel-cycle", "liquid-cooling", "hv-interconnect", "gpu-halls", "demand-response"],
-      "landPrefs": { "gas": 0.5, "coal": 0.1, "wind": 0.2, "solar": 0.2, "heat": 0.2, "river": 1.2, "grid": 1.5, "uranium": 1.5 },
-      "aggression": 0.5, "tradeMargin": 0.08, "pactWillingness": 0.6, "rdShare": 0.08
+      "plantOrder": [
+        "gascc",
+        "nuclear",
+        "battery",
+        "smr",
+        "smr",
+        "nuclear"
+      ],
+      "techOrder": [
+        "nuclear-ops",
+        "smr",
+        "fuel-cycle",
+        "liquid-cooling",
+        "hv-interconnect",
+        "gpu-halls",
+        "demand-response"
+      ],
+      "landPrefs": {
+        "gas": 0.5,
+        "coal": 0.1,
+        "wind": 0.2,
+        "solar": 0.2,
+        "heat": 0.2,
+        "river": 1.2,
+        "grid": 1.5,
+        "uranium": 1.5
+      },
+      "aggression": 0.5,
+      "tradeMargin": 0.08,
+      "pactWillingness": 0.6,
+      "rdShare": 0.08
     },
     {
-      "id": "sunderly", "name": "Sunderly Renewables", "short": "SUN", "color": "#009E73", "personality": "renewables",
+      "id": "sunderly",
+      "name": "Sunderly Renewables",
+      "short": "SUN",
+      "color": "#009E73",
+      "personality": "renewables",
       "motto": "Every rooftop, ridge and hot spring.",
       "about": "Covers its land in wind, solar, geothermal and batteries. Pushes hard for pollution pacts and stops trading with heavy polluters when the footprint is high.",
-      "plantOrder": ["solar", "wind", "battery", "geothermal", "solar", "wind", "battery", "hydro", "solar", "wind"],
-      "techOrder": ["tracking", "tall-towers", "battery-2", "geo-survey", "forecasting", "egs", "long-duration", "geo-direct-use", "liquid-cooling"],
-      "landPrefs": { "gas": 0.0, "coal": 0.0, "wind": 1.6, "solar": 1.6, "heat": 1.8, "river": 1.0, "grid": 1.0 },
-      "aggression": 0.55, "tradeMargin": 0.06, "pactWillingness": 0.95, "rdShare": 0.07
+      "plantOrder": [
+        "solar",
+        "wind",
+        "battery",
+        "geothermal",
+        "solar",
+        "wind",
+        "battery",
+        "hydro",
+        "solar",
+        "wind"
+      ],
+      "techOrder": [
+        "tracking",
+        "tall-towers",
+        "battery-2",
+        "geo-survey",
+        "forecasting",
+        "egs",
+        "long-duration",
+        "geo-direct-use",
+        "liquid-cooling"
+      ],
+      "landPrefs": {
+        "gas": 0.0,
+        "coal": 0.0,
+        "wind": 1.6,
+        "solar": 1.6,
+        "heat": 1.8,
+        "river": 1.0,
+        "grid": 1.0
+      },
+      "aggression": 0.55,
+      "tradeMargin": 0.06,
+      "pactWillingness": 0.95,
+      "rdShare": 0.07
     },
     {
-      "id": "magpie", "name": "Magpie Holdings", "short": "MGP", "color": "#F0E442", "personality": "opportunist",
+      "id": "magpie",
+      "name": "Magpie Holdings",
+      "short": "MGP",
+      "color": "#F0E442",
+      "personality": "opportunist",
       "motto": "Whatever pays this quarter.",
       "about": "Chases the best margin of the moment: bids up choice parcels, hoards scarce commodities, and builds whatever the market is short of.",
-      "plantOrder": ["gaspeaker", "solar", "battery", "gascc", "wind", "battery"],
-      "techOrder": ["trading-desk", "liquid-cooling", "gpu-halls", "battery-2", "forecasting", "free-cooling", "recycling"],
-      "landPrefs": { "gas": 0.8, "coal": 0.4, "wind": 0.8, "solar": 0.8, "heat": 0.6, "river": 0.6, "grid": 1.6, "token": 2 },
-      "aggression": 0.9, "tradeMargin": 0.18, "pactWillingness": 0.4, "rdShare": 0.05
+      "plantOrder": [
+        "gaspeaker",
+        "solar",
+        "battery",
+        "gascc",
+        "wind",
+        "battery"
+      ],
+      "techOrder": [
+        "trading-desk",
+        "liquid-cooling",
+        "gpu-halls",
+        "battery-2",
+        "forecasting",
+        "free-cooling",
+        "recycling"
+      ],
+      "landPrefs": {
+        "gas": 0.8,
+        "coal": 0.4,
+        "wind": 0.8,
+        "solar": 0.8,
+        "heat": 0.6,
+        "river": 0.6,
+        "grid": 1.6,
+        "token": 2
+      },
+      "aggression": 0.9,
+      "tradeMargin": 0.18,
+      "pactWillingness": 0.4,
+      "rdShare": 0.05
+    }
+  ],
+  "landCompanies": [
+    {
+      "id": "fenwick",
+      "name": "Fenwick Acreage",
+      "short": "FEN",
+      "color": "#9C7A4B",
+      "personality": "land",
+      "landStyle": "speculator",
+      "motto": "They are not making any more land.",
+      "about": "A land speculator. Buys powered parcels early, often outbidding you at auction, holds them while the land around them gets dearer, then lists them for resale at a markup. Sometimes the fastest way onto a good grid connection is to pay its price.",
+      "plantOrder": [],
+      "techOrder": [],
+      "landPrefs": {
+        "grid": 2.4,
+        "river": -0.3,
+        "solar": 0.2,
+        "heat": 0.2
+      },
+      "aggression": 0.8,
+      "tradeMargin": 0.2,
+      "pactWillingness": 0,
+      "rdShare": 0
+    },
+    {
+      "id": "gridstone",
+      "name": "Gridstone Sites",
+      "short": "GRS",
+      "color": "#5D6D7E",
+      "personality": "land",
+      "landStyle": "developer",
+      "motto": "Energized, entitled, ready to build.",
+      "about": "A powered-site developer. Buys land, builds a substation and pays for a grid upgrade, then sells the parcel as a shovel-ready site at a premium. You skip the permits and the interconnection queue, and pay for the time saved.",
+      "plantOrder": [],
+      "techOrder": [],
+      "landPrefs": {
+        "grid": 2.0,
+        "river": -0.5,
+        "solar": 0.1,
+        "heat": 0.1
+      },
+      "aggression": 0.5,
+      "tradeMargin": 0.2,
+      "pactWillingness": 0,
+      "rdShare": 0
     }
   ]
 }

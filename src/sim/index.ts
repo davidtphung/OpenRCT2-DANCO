@@ -24,3 +24,6 @@ export { hash2, hashString } from './rng';
 export { isRoadTile } from './agents';
 export { CHIP, CHIPS, chipEconomics, chipPrice, chipRent, chipRentHistory, CONTRACT_TERMS, gpuFleet, gpuFleetValue, gpuRoom, ownedChips, ownGpuMW, resalePrice, spotUtil, type ChipDef, type FleetRow, type GpuRoom } from './gpus';
 export { permitPenalty, RIVAL_OP, RIVAL_OPS, rivalOpBlocked, type RivalOp, type RivalOpDef } from './rivalry';
+export { doBuyListing, isLandCompany, listings, parcelValue } from './land';
+export { LAND_COMPANIES } from './data';
+export { leagueTable, LEAGUE_COLS, type LeagueRow } from './league';

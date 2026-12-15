@@ -206,7 +206,7 @@ export function App() {
     setError('');
     try {
       const { baseline } = await baselineFor(c.regionId, c.mode);
-      const state = newGame({ seed: c.seed, regionId: c.regionId, scenarioId: c.scenarioId, companyName: c.companyName, baseline, level: c.level });
+      const state = newGame({ seed: c.seed, regionId: c.regionId, scenarioId: c.scenarioId, companyName: c.companyName, baseline, level: c.level, landCompanies: true });
       track('game_start', { scenario: c.scenarioId, region: c.regionId, mode: c.mode, level: c.level, live: baseline.provenance.overall?.badge ?? 'OFFLINE' });
       saveIdRef.current = undefined;
       if (profile) {

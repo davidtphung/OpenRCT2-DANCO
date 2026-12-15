@@ -54,6 +54,8 @@ export const REGIONS = regionsJson.regions as unknown as RegionDef[];
 export const BUILDINGS = buildingsJson.buildings as unknown as BuildingDef[];
 export const TECHS = researchJson.techs as unknown as TechDef[];
 export const RIVALS = firmsJson.rivals as unknown as RivalDef[];
+/** Land companies: kept apart from RIVALS so the energy-rival draw for a seed never changes. */
+export const LAND_COMPANIES = firmsJson.landCompanies as unknown as RivalDef[];
 export const PLAYER_COLOR = firmsJson.playerColor;
 export const EVENTS = eventsJson.events as unknown as EventDef[];
 export const SCENARIOS = scenariosJson.scenarios as unknown as ScenarioDef[];
@@ -77,7 +79,7 @@ function index<T extends { id: string }>(items: T[]): Record<string, T> {
 export const REGION: Record<string, RegionDef> = index(REGIONS);
 export const BDEF: Record<string, BuildingDef> = index(BUILDINGS);
 export const TECH: Record<string, TechDef> = index(TECHS);
-export const RIVAL: Record<string, RivalDef> = index(RIVALS);
+export const RIVAL: Record<string, RivalDef> = index([...RIVALS, ...LAND_COMPANIES]);
 export const EVENT: Record<string, EventDef> = index(EVENTS);
 export const SCENARIO: Record<string, ScenarioDef> = index(SCENARIOS);
 export const COMMODITY: Record<string, CommodityDef> = {};
