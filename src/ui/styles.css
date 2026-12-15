@@ -399,3 +399,6 @@ button.chip:hover { border-color: var(--accent); }
 .chip.pilot-chip { border-color: #9fb3ee; background: var(--accent-soft); }
 .chip.pilot-chip .v { color: var(--accent); font-weight: 800; letter-spacing: 0.06em; animation: pilot-pulse 1.8s ease-in-out infinite; }
 @keyframes pilot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+.track .len { color: var(--ink-3); font-size: 0.86em; font-weight: 500; margin-left: auto; padding-left: 8px; }
+.track .grow { flex: 1 1 auto; min-width: 0; }

@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
-import { TRACKS, currentTrackIndex, isMusicOn, isMuted } from '../game/audio';
+import { TRACKS, currentTrackIndex, isMusicOn, isMuted, trackLength } from '../game/audio';
 import { CLIP_LENGTHS, TimelapseRecorder, planCuts, renderTimelapse, shareOrDownload, videoType } from './timelapse';
 
 const recorder = new TimelapseRecorder();
@@ -126,7 +126,7 @@ function TimelapseDialog(props: { title: string; onClose: () => void }) {
               <select value={track} onChange={(e) => setTrack(Number((e.target as HTMLSelectElement).value))} data-testid="tl-song">
                 {TRACKS.map((t, i) => (
                   <option key={t.file} value={i}>
-                    {t.title} ({Math.round(t.bpm)} BPM)
+                    {t.title} ({trackLength(t.len)}, {Math.round(t.bpm)} BPM)
                   </option>
                 ))}
               </select>

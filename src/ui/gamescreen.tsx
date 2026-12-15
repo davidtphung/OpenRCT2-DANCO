@@ -43,7 +43,7 @@ import { Renderer, type OverlayId } from '../render/renderer';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import { buildingIcon } from '../render/sprites';
 import { SPEED_LABEL, type Game, type Speed, type Tool } from '../game/controller';
-import { TRACKS, currentTrack, currentTrackIndex, isMusicOn, isMuted, musicVolume, nextTrack, playTrackAt, setMusic, setMusicVolume, setMuted, sfx } from '../game/audio';
+import { TRACKS, trackLength, currentTrack, currentTrackIndex, isMusicOn, isMuted, musicVolume, nextTrack, playTrackAt, setMusic, setMusicVolume, setMuted, sfx } from '../game/audio';
 import { money, mw, pct } from './fmt';
 import { Meter, Term, useTick } from './widgets';
 import { WINDOWS, type WinId, GameWindows } from './windows';
@@ -562,7 +562,7 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
                     return (
                       <li key={t.file}>
                         <button class={`track ${cur ? 'cur' : ''}`} role="option" aria-selected={cur} onClick={() => { playTrackAt(i); force((n) => n + 1); }}>
-                          <span class="ix">{cur ? '▶' : i + 1}</span> {t.title}
+                          <span class="ix">{cur ? '▶' : i + 1}</span> <span class="grow">{t.title}</span> <span class="len num">{trackLength(t.len)}</span>
                         </button>
                       </li>
                     );

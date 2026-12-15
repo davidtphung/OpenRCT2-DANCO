@@ -10,7 +10,7 @@ import { badgeOf, type DataPoint, type MarketSnapshot } from '../market/types';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import { money, pct, signedPct } from './fmt';
 import { auth, env, leaderboard } from './session';
-import { TRACKS, playTrackAt } from '../game/audio';
+import { TRACKS, playTrackAt, trackLength } from '../game/audio';
 import { saveReportImage } from './reportImage';
 import { BadgeTag, Logo, MixBar, Term } from './widgets';
 
@@ -177,7 +177,7 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
             {TRACKS.map((t, i) => (
               <li key={t.file}>
                 <button class="track" type="button" onClick={() => playTrackAt(i)} aria-label={`Play ${t.title}`}>
-                  <span class="ix">{i + 1}</span> {t.title}
+                  <span class="ix">{i + 1}</span> <span class="grow">{t.title}</span> <span class="len num">{trackLength(t.len)}</span>
                 </button>
               </li>
             ))}
