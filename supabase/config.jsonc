@@ -234,7 +234,7 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      "email_sent": 60,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -277,7 +277,8 @@
       // Number of seconds before the email OTP expires (defaults to 1 hour).
       "otp_expiry": 600,
 
-      // Use a production-ready SMTP server
+      // Sign-in emails are sent through Resend from mail.poweredlandtycoon.com (set on the hosted project;
+      // the password is a sending-only Resend key kept in Supabase, never in this file).
       // "smtp": {
       //   "enabled": true,
       //   "host": "smtp.sendgrid.net",

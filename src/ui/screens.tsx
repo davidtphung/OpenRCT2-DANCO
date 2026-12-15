@@ -71,11 +71,11 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
           >
             <label for="email">
               <b>Sign in with your email</b>
-              <div class="dim">No password. {env.authMode === 'supabase' ? 'We email you a sign-in link.' : 'We send a one-time code.'}</div>
+              <div class="dim">No password. {env.authMode === 'supabase' ? 'We email you a 6-digit code.' : 'We send a one-time code.'}</div>
             </label>
             <input id="email" type="email" required autocomplete="email" placeholder="you@example.com" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} />
             <button class="btn primary" type="submit" disabled={busy || !email}>
-              {env.authMode === 'supabase' ? 'Email me a sign-in link' : 'Send me a code'}
+              Send me a code
             </button>
           </form>
         ) : (
@@ -87,10 +87,10 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
             }}
           >
             <label for="code">
-              <b>{sent.delivered === 'email' ? 'Check your email' : 'Enter the 6-digit code'}</b>
+              <b>Enter the 6-digit code</b>
               <div class="dim" data-testid="sent-note">
                 {sent.delivered === 'email'
-                  ? `We sent a sign-in link to ${email}. Open it on this device to sign in (check spam if it has not arrived in a minute). If the email shows a 6-digit code instead, enter it below.`
+                  ? `We emailed a 6-digit code to ${email}. It arrives from login@mail.poweredlandtycoon.com and works for 10 minutes (check spam if it has not arrived in a minute).`
                   : 'Demo sign-in: no email was sent.'}
               </div>
             </label>
