@@ -613,6 +613,22 @@ var commodities_default = {
       reversion: 8e-3,
       live: null,
       feeds: "Cost of emitting. In the game it also rises with the shared Global Footprint."
+    },
+    {
+      symbol: "gpu",
+      name: "GPU rental (H100)",
+      unit: "$/GPU-hr",
+      tradeUnit: "GPU-hr",
+      lot: 1e4,
+      basePrice: 2.2,
+      volatility: 0.02,
+      reversion: 0.01,
+      live: {
+        provider: "vast",
+        series: "H100 SXM",
+        frequency: "daily"
+      },
+      feeds: "What AI compute halls can charge: their lease rate follows the GPU rental price."
     }
   ],
   derived: [
@@ -2147,6 +2163,57 @@ var FredProvider = class extends BaseProvider {
   }
 };
 
+// server/market/providers/vast.ts
+var VAST_API = {
+  endpoint: "https://console.vast.ai/api/v0/bundles/",
+  pageUrl: "https://cloud.vast.ai/create/",
+  /** At least this many offers before the median is trusted. */
+  minOffers: 3,
+  limit: 64
+};
+var VastProvider = class extends BaseProvider {
+  id = "vast";
+  async getCommodity(symbol) {
+    const commodity = findCommodity(this.deps.seed(), symbol);
+    const live = commodity?.live;
+    if (!commodity || !live || live.provider !== "vast") throw this.unavailable("unsupported", "no Vast.ai series for this commodity");
+    const { median, count } = await this.memo.get(`gpu:${live.series}`, () => this.fetchMedian(live.series));
+    return {
+      value: Math.round(median * 1e3) / 1e3,
+      unit: commodity.unit,
+      asOf: new Date(this.deps.now()).toISOString(),
+      source: `Vast.ai marketplace, ${live.series} on-demand (median of ${count} offers)`,
+      sourceUrl: VAST_API.pageUrl,
+      isLive: true,
+      isStale: false,
+      note: "marketplace snapshot: median asking price per GPU-hour, not a contract or index price"
+    };
+  }
+  async getHistory(req) {
+    throw this.unavailable("unsupported", `Vast.ai provides no price history (${req.id})`);
+  }
+  async fetchMedian(gpuName) {
+    const q = { gpu_name: { eq: gpuName }, rentable: { eq: true }, type: "on-demand", limit: VAST_API.limit };
+    const url = `${VAST_API.endpoint}?q=${encodeURIComponent(JSON.stringify(q))}`;
+    const payload = await requestJson(this.id, this.http, url, { headers: { accept: "application/json" } });
+    const offers = isRecord(payload) ? payload["offers"] : void 0;
+    if (!Array.isArray(offers)) throw this.unavailable("malformed", "offers array is missing");
+    const perGpu = [];
+    for (const o of offers) {
+      if (!isRecord(o)) continue;
+      const total = asNumber(o["dph_total"]);
+      const gpus = asNumber(o["num_gpus"]);
+      if (total === null || gpus === null || gpus <= 0 || total <= 0) continue;
+      perGpu.push(total / gpus);
+    }
+    if (perGpu.length < VAST_API.minOffers) throw this.unavailable("malformed", `only ${perGpu.length} usable offers`);
+    perGpu.sort((a, b) => a - b);
+    const mid = Math.floor(perGpu.length / 2);
+    const median = perGpu.length % 2 ? perGpu[mid] : (perGpu[mid - 1] + perGpu[mid]) / 2;
+    return { median, count: perGpu.length };
+  }
+};
+
 // server/market/providers/pjm.ts
 var PJM_API = {
   docsUrl: "https://www.pjm.com/-/media/etools/data-miner-2/data-miner-2-api-guide.ashx",
@@ -2353,6 +2420,7 @@ function build(env, deps) {
     new EIAProvider(providerDeps, eiaKey),
     new FredProvider(providerDeps, fredKey),
     new CaisoProvider(providerDeps),
+    new VastProvider(providerDeps),
     new ErcotProvider(providerDeps, ercot),
     new PjmProvider(providerDeps, pjmKey)
   ];
@@ -2372,7 +2440,8 @@ function build(env, deps) {
       fred: status(Boolean(fredKey)),
       ercot: status(Boolean(ercot.subscriptionKey && ercot.username && ercot.password)),
       pjm: status(Boolean(pjmKey)),
-      caiso: "no-key-needed"
+      caiso: "no-key-needed",
+      vast: "no-key-needed"
     },
     redact: (text) => secrets.reduce((out, secret) => out.split(secret).join("[redacted]"), text)
   };

@@ -218,6 +218,22 @@
       "reversion": 0.008,
       "live": null,
       "feeds": "Cost of emitting. In the game it also rises with the shared Global Footprint."
+    },
+    {
+      "symbol": "gpu",
+      "name": "GPU rental (H100)",
+      "unit": "$/GPU-hr",
+      "tradeUnit": "GPU-hr",
+      "lot": 10000,
+      "basePrice": 2.2,
+      "volatility": 0.02,
+      "reversion": 0.01,
+      "live": {
+        "provider": "vast",
+        "series": "H100 SXM",
+        "frequency": "daily"
+      },
+      "feeds": "What AI compute halls can charge: their lease rate follows the GPU rental price."
     }
   ],
   "derived": [

@@ -67,6 +67,7 @@ function upstream(call: FetchCall): Response {
   if (host === 'api.ercot.com') return jsonResponse(sppFixture);
   if (host === 'api.pjm.com') return jsonResponse(lmpFixture);
   if (host === 'oasis.caiso.com') return new Response(buildZip('PRC_LMP_DAM.csv', CAISO_CSV));
+  if (host === 'console.vast.ai') return jsonResponse({ offers: [1.9, 2.1, 2.3, 2.5].map((p) => ({ dph_total: p * 2, num_gpus: 2 })) });
   return new Response('not found', { status: 404 });
 }
 
@@ -93,14 +94,15 @@ describe('handleMarketRequest without keys: everything is the seeded baseline', 
       expect(res.headers.get('access-control-allow-origin')).toBe('*');
       expect(res.headers.get('cache-control'), url).toMatch(url.includes('health') ? /^no-store$/ : /^public, s-maxage=\d+, stale-while-revalidate=\d+$/);
     }
-    expect(upstreamCalls.calls).toHaveLength(0); // no key, no upstream request (CAISO needs none and was skipped)
+    // No key, no keyed upstream request. Keyless sources (CAISO, Vast.ai GPU prices) may still be called.
+    expect(upstreamCalls.calls.filter((c) => !/caiso|vast/.test(String(c.url ?? c)))).toHaveLength(0);
   });
 
   it('health reports provider configuration, never keys', async () => {
     expect((await get('/api/market/health')).body).toEqual({
       ok: true,
       time: new Date(NOW).toISOString(),
-      providers: { eia: 'missing-key', fred: 'missing-key', ercot: 'missing-key', pjm: 'missing-key', caiso: 'no-key-needed' },
+      providers: { eia: 'missing-key', fred: 'missing-key', ercot: 'missing-key', pjm: 'missing-key', caiso: 'no-key-needed', vast: 'no-key-needed' },
       cache: { entries: 0 },
     });
   });
@@ -256,7 +258,7 @@ describe('handleMarketRequest with keys (synthetic upstream fixtures)', () => {
     await get('/api/market/commodity?symbol=gas', env, fake.fetch);
     expect(fake.calls).toHaveLength(1);
     expect((await get('/api/market/health', env, fake.fetch)).body).toMatchObject({
-      providers: { eia: 'configured', fred: 'configured', ercot: 'configured', pjm: 'configured', caiso: 'no-key-needed' },
+      providers: { eia: 'configured', fred: 'configured', ercot: 'configured', pjm: 'configured', caiso: 'no-key-needed', vast: 'no-key-needed' },
       cache: { entries: 1 },
     });
     expect((await get('/api/market/health', { ...env, ERCOT_PASSWORD: '' }, fake.fetch)).body).toMatchObject({ providers: { ercot: 'missing-key' } });

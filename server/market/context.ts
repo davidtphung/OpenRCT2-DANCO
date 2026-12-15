@@ -13,6 +13,7 @@ import { CaisoProvider } from './providers/caiso.js';
 import { EIA_API, EIAProvider } from './providers/eia.js';
 import { ERCOT_API, ErcotProvider } from './providers/ercot.js';
 import { FRED_API, FredProvider } from './providers/fred.js';
+import { VastProvider } from './providers/vast.js';
 import { PJM_API, PjmProvider } from './providers/pjm.js';
 import { SeededProvider } from './providers/seeded.js';
 import { loadSeedData } from './seedData.js';
@@ -46,7 +47,7 @@ export interface MarketContext {
   seed: () => SeedData;
   now: () => number;
   /** For /health: whether each provider has its key(s). Never the keys themselves. */
-  status: Record<'eia' | 'fred' | 'ercot' | 'pjm' | 'caiso', ProviderStatus>;
+  status: Record<'eia' | 'fred' | 'ercot' | 'pjm' | 'caiso' | 'vast', ProviderStatus>;
   /** Last line of defence: blanks any configured secret that somehow reached a response body. */
   redact: (text: string) => string;
 }
@@ -90,6 +91,7 @@ function build(env: Env, deps: MarketDeps): MarketContext {
     new EIAProvider(providerDeps, eiaKey),
     new FredProvider(providerDeps, fredKey),
     new CaisoProvider(providerDeps),
+    new VastProvider(providerDeps),
     new ErcotProvider(providerDeps, ercot),
     new PjmProvider(providerDeps, pjmKey),
   ];
@@ -115,6 +117,7 @@ function build(env: Env, deps: MarketDeps): MarketContext {
       ercot: status(Boolean(ercot.subscriptionKey && ercot.username && ercot.password)),
       pjm: status(Boolean(pjmKey)),
       caiso: 'no-key-needed',
+      vast: 'no-key-needed',
     },
     redact: (text) => secrets.reduce((out, secret) => out.split(secret).join('[redacted]'), text),
   };

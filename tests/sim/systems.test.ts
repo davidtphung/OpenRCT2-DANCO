@@ -146,6 +146,9 @@ describe('energy mix trade-offs', () => {
     instant(s, 'substation', p.x0, p.y0);
     instant(s, 'substation', p.x0, p.y0 + 5);
     instant(s, 'coal', p.x0 + 2, p.y0);
+    // Cheap fuel and carbon so the plant is in the money and actually dispatched (merit order).
+    s.market.base.coal = 10;
+    s.market.base.carbon = 2;
     run(s, 24 * 30);
     const ps = s.firms[0]!.stats.plants.coal!;
     expect(ps.mwh).toBeGreaterThan(1000);

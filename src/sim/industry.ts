@@ -16,8 +16,10 @@ const COOL_FACTOR: Record<HallClass, number> = { air: 1, liquid: 0.6, gpu: 0.5 }
 /** Regional new-lease demand, MW of IT per day, by hall class. */
 const LEASE_RATE: Record<HallClass, number> = { air: 0.35, liquid: 0.7, gpu: 1.6 };
 
-export function leaseRate(_state: GameState, firm: Firm, c: HallClass, env: Env): number {
-  return BAL.leaseUsdKwMonth[c] * firm.leaseMult * (0.85 + 0.15 * env.region.computeDemand);
+export function leaseRate(state: GameState, firm: Firm, c: HallClass, env: Env): number {
+  // AI compute halls are priced off the GPU rental market (live from Vast.ai when available), damped by half.
+  const gpu = c === 'gpu' ? Math.max(0.5, Math.min(2, 1 + 0.5 * ((state.market.prices.gpu ?? 2.2) / (state.market.base.gpu ?? 2.2) - 1))) : 1;
+  return BAL.leaseUsdKwMonth[c] * firm.leaseMult * (0.85 + 0.15 * env.region.computeDemand) * gpu;
 }
 
 /** Work out what each firm's sites want to draw this hour. */
