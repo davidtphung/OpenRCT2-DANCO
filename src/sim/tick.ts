@@ -12,6 +12,7 @@ import { dailyFinance, monthlyFinance } from './economy';
 import { stepEventsDaily } from './events';
 import { makeEnv, stepGrid, utilityPlanning } from './grid';
 import { applyIndustry, dailyIndustry, firmDemand, monthlyIndustry } from './industry';
+import { dailyGpus } from './gpus';
 import { marketRoll, stepContractsDaily, stepMarketDaily } from './market';
 import { stepTradeDaily } from './trade';
 import { DAYS_PER_MONTH, DAYS_PER_YEAR, type GameState } from './types';
@@ -46,6 +47,7 @@ export function stepTick(state: GameState): void {
   if (hour === 23) {
     const day = dayOf(state.tick);
     dailyIndustry(state, env);
+    dailyGpus(state);
     stepContractsDaily(state);
     stepTradeDaily(state);
     stepFootprintDaily(state);

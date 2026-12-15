@@ -4,9 +4,10 @@
 // built-in strategy needs no network; when the AI Chief of Staff is connected it can plan instead
 // (see AskAdvisor), with this strategy as the fallback.
 
+import { CHIP, chipEconomics, gpuRoom } from '../sim/gpus';
 import { BState, BUILDINGS, TECHS, bdef, derived, type GameState } from '../sim';
 import type { Game } from '../game/controller';
-import { bestParcel, findSpot, runActions, type AgentAction } from './actions';
+import { bestChip, bestParcel, findSpot, runActions, type AgentAction } from './actions';
 import { bestBets, money } from './chief';
 import { rushCost } from '../ui/diagnose';
 
@@ -66,6 +67,14 @@ export function planNext(s: GameState): { why: string; action: AgentAction | { d
   if (!f.researching) {
     const t = TECHS.find((x) => !f.techs.includes(x.id) && (x.requires ?? []).every((r: string) => f.techs.includes(r)));
     if (t) out.push({ why: 'the lab is idle', action: { do: 'research', tech: t.id } });
+  }
+  // 6b. Fill empty AI hall space with the chip that earns the most per megawatt, if it pays back.
+  const room = gpuRoom(s, 0);
+  if (room.free >= 1 && (f.techs.includes('gpu-halls'))) {
+    const chip = bestChip(s);
+    const e = chipEconomics(s, chip, f);
+    const n = Math.min(Math.floor((room.free * 1000) / CHIP[chip]!.kw), CHIP[chip]!.maxOrder, Math.floor((spare * 0.5) / e.price));
+    if (n >= 200 && e.paybackMonths < 36) out.push({ why: `${room.free.toFixed(0)} MW of AI hall is empty and ${CHIP[chip]!.short}s pay back in ${e.paybackMonths.toFixed(0)} months`, action: { do: 'buy_gpus', chip, count: n } });
   }
   // 7. Grow: the best project at today's prices that fits the budget and the land.
   const bet = bestBets(s, 6).find((m) => m.npv10 > 0 && m.capex < spare * 0.7 && can(m.type) && (!bdef(m.type).hall || coolers.length >= halls.length));

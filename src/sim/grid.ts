@@ -52,10 +52,14 @@ export interface FirmTick {
   coolPowerMW: number;
   waterUse: number;
   waterFrac: number;
+  /** The firm's own GPUs this hour (revenue before availability, fixed running cost, busy MW). */
+  gpuRev: number;
+  gpuOpex: number;
+  gpuBusyMW: number;
 }
 
 export function newFirmTick(): FirmTick {
-  return { req: [0, 0, 0, 0, 0], served: [1, 1, 1, 1, 1], itMW: 0, heatMW: 0, coolCapMW: 0, coolPowerMW: 0, waterUse: 0, waterFrac: 1 };
+  return { req: [0, 0, 0, 0, 0], served: [1, 1, 1, 1, 1], itMW: 0, heatMW: 0, coolCapMW: 0, coolPowerMW: 0, waterUse: 0, waterFrac: 1, gpuRev: 0, gpuOpex: 0, gpuBusyMW: 0 };
 }
 
 export function makeEnv(state: GameState): Env {

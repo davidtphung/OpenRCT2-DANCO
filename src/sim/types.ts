@@ -326,9 +326,25 @@ export interface Building {
 
 // ---------------------------------------------------------------- firms
 
+/** One purchase of GPUs: on order until `ready`, then installed (`on`) and renting. */
+export interface GpuLot {
+  id: number;
+  chip: string;
+  n: number;
+  /** Price paid per chip. */
+  cost: number;
+  day: number;
+  ready: number;
+  on?: boolean;
+  /** Fixed-price rental contract: always busy at this price until the day given. */
+  contract?: { price: number; until: number };
+}
+
 export interface Ledger {
   energySales: number;
   leases: number;
+  /** Rent from the firm's own GPUs. Optional so saves from before GPUs load cleanly. */
+  gpuRent?: number;
   goods: number;
   quantum: number;
   trading: number;
@@ -460,6 +476,8 @@ export interface Firm {
   allied: boolean[];
   pactUntilDay: number;
   leasedMW: Record<HallClass, number>;
+  /** AI accelerators the firm owns and rents out by the GPU-hour (see gpus.ts). */
+  gpus?: GpuLot[];
   ledger: Ledger;
   history: MonthRecord[];
   stats: FirmStats;
@@ -623,6 +641,8 @@ export interface MarketBaseline {
   retailIndustrialCents: number;
   retailCommercialCents: number;
   commodities: Record<string, number>;
+  /** Live GPU rental prices by chip id ($ per GPU-hour), when the GPU board answered. */
+  chips?: Record<string, number>;
   seasonal: Record<string, number[]>;
   provenance: Record<string, Provenance>;
   /** Real hazards in effect at game start (NWS alerts, USGS quakes), Real-World Mode only. */
@@ -724,7 +744,10 @@ export type Command =
   | { t: 'redo'; firm: number }
   | { t: 'tutorial'; step: number }
   | { t: 'waterDeal'; firm: number; qtyDay: number; months: number }
-  | { t: 'rush'; firm: number; uid: number };
+  | { t: 'rush'; firm: number; uid: number }
+  | { t: 'buyGpus'; firm: number; chip: string; qty: number }
+  | { t: 'sellGpus'; firm: number; chip: string; qty: number }
+  | { t: 'gpuContract'; firm: number; chip: string; months: number };
 
 export interface CmdResult {
   ok: boolean;

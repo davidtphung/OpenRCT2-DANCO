@@ -435,3 +435,23 @@ button.chip:hover { border-color: var(--accent); }
 .adm-track { height: 10px; background: var(--panel-3); border-radius: 5px; overflow: hidden; }
 .adm-track > i { display: block; height: 100%; background: var(--accent); }
 .adm-n { text-align: right; }
+
+/* ---------------------------------------------------------------- compute market */
+.table-scroll { overflow-x: auto; max-width: 100%; }
+.compute-board td, .compute-board th { vertical-align: top; }
+.compute-board .small, .gpu-room .small, [data-win="compute"] .small { font-size: 0.82em; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: var(--accent-soft); }
+.compute-board tr.best td { background: rgba(17, 118, 111, 0.07); }
+.compute-board tr.best td:first-child { box-shadow: inset 3px 0 0 var(--good); }
+.callout { background: var(--accent-soft); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; margin: 4px 0 8px; }
+.callout ol { margin: 4px 0 0 1.2em; padding: 0; }
+.callout li.done { color: var(--good); text-decoration: line-through; }
+.gpu-room { margin: 6px 0 10px; }
+.gpu-room-bar { display: flex; height: 12px; border-radius: 6px; background: var(--panel-3); overflow: hidden; border: 1px solid var(--line-2); margin-bottom: 3px; }
+.gpu-room-bar i { display: block; height: 100%; }
+.gpu-room-bar i.own { background: var(--accent); }
+.gpu-room-bar i.ten { background: #8fa3c7; }
+.gpu-room-bar i.add { background: repeating-linear-gradient(45deg, var(--good), var(--good) 4px, #3fa39b 4px, #3fa39b 8px); }
+.warn { color: var(--warn); }
+.compute-foot { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }

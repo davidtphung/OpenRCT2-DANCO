@@ -10,6 +10,7 @@ import { doRush } from './build';
 import { TECH, scenario as scenarioOf } from './data';
 import { derived } from './derived';
 import { doLoan } from './economy';
+import { doBuyGpus, doGpuContract, doSellGpus } from './gpus';
 import { doCloseFuture, doContract, doFuture, doPpa, doTrade } from './market';
 import { doAlliance, doAnswerOffer, doEmbargo, doOffer, doPact } from './trade';
 import type { CmdResult, Command, GameState } from './types';
@@ -115,6 +116,12 @@ function run(state: GameState, cmd: Command): CmdResult {
       return doRush(state, cmd.firm, cmd.uid);
     case 'waterDeal':
       return doWaterDeal(state, cmd.firm, cmd.qtyDay, cmd.months);
+    case 'buyGpus':
+      return doBuyGpus(state, cmd.firm, cmd.chip, cmd.qty);
+    case 'sellGpus':
+      return doSellGpus(state, cmd.firm, cmd.chip, cmd.qty);
+    case 'gpuContract':
+      return doGpuContract(state, cmd.firm, cmd.chip, cmd.months);
     case 'tutorial':
       state.tutorialStep = cmd.step;
       return { ok: true, msg: '' };

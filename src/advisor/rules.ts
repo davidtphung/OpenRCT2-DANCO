@@ -29,6 +29,7 @@ POWER MARKET
 DATA CENTRES AND INDUSTRY
 - Data halls (air, liquid-cooled, GPU) are heavy steady loads. They need cooling plants on your land (dry coolers use fans and no water but more power, and struggle in heat; evaporative coolers use water). Without enough cooling, halls throttle or trip.
 - Halls lease their capacity to tenants at the market lease rate; GPU halls follow the live GPU rental price. Going down breaks uptime promises (SLAs) and costs money and reputation.
+- AI compute halls can also hold your OWN chips (A100, H100, H200, B200, B300), bought in the Compute market window and rented by the GPU-hour: spot (today's price, sometimes idle) or a 6/12/24-month contract (5-15% below spot, always busy, cannot sell until it ends). Owning earns several times more per MW than leasing space but costs tens of thousands of dollars per chip, chips arrive after a lead time (B300 about 120 days), suppliers cap each order, and rental prices fall every year as newer chips arrive. Compare chips by what a megawatt earns.
 - Mines need a parcel with the right resource underfoot and triple that parcel's market-roll yield. Factories turn materials into goods.
 
 MARKET ROLL AND EVENTS

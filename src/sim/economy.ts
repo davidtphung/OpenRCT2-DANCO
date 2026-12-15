@@ -8,11 +8,13 @@ import { derived, landValueOf, loanLimit, touch } from './derived';
 import { logEvent } from './log';
 import { BState, type CmdResult, type Firm, type GameState, type Ledger } from './types';
 import { monthOf } from './weather';
+import { gpuFleetValue } from './gpus';
 
 export function emptyLedger(): Ledger {
   return {
     energySales: 0,
     leases: 0,
+    gpuRent: 0,
     goods: 0,
     quantum: 0,
     trading: 0,
@@ -33,11 +35,11 @@ export function emptyLedger(): Ledger {
   };
 }
 
-export const REVENUE_KEYS: (keyof Ledger)[] = ['energySales', 'leases', 'goods', 'quantum', 'trading', 'other'];
+export const REVENUE_KEYS: (keyof Ledger)[] = ['energySales', 'leases', 'gpuRent', 'goods', 'quantum', 'trading', 'other'];
 export const EXPENSE_KEYS: (keyof Ledger)[] = ['power', 'fuel', 'materials', 'wages', 'maintenance', 'water', 'carbon', 'taxes', 'interest', 'community', 'research'];
 
-export const ledgerRevenue = (l: Ledger): number => REVENUE_KEYS.reduce((s, k) => s + l[k], 0);
-export const ledgerExpenses = (l: Ledger): number => EXPENSE_KEYS.reduce((s, k) => s + l[k], 0);
+export const ledgerRevenue = (l: Ledger): number => REVENUE_KEYS.reduce((s, k) => s + (l[k] ?? 0), 0);
+export const ledgerExpenses = (l: Ledger): number => EXPENSE_KEYS.reduce((s, k) => s + (l[k] ?? 0), 0);
 
 export function inventoryValue(state: GameState, firm: Firm): number {
   let v = 0;
@@ -49,7 +51,7 @@ export function netWorth(state: GameState, firm: Firm): number {
   const d = derived(state)[firm.id];
   let margin = 0;
   for (const f of firm.futures) margin += f.margin + f.qty * ((state.market.prices[f.symbol] ?? f.entry) - f.entry);
-  return firm.cash - firm.loan + (d?.bookValue ?? 0) + landValueOf(state, firm.id) + inventoryValue(state, firm) * 0.9 + margin + firm.decomFund;
+  return firm.cash - firm.loan + (d?.bookValue ?? 0) + landValueOf(state, firm.id) + inventoryValue(state, firm) * 0.9 + margin + firm.decomFund + gpuFleetValue(state, firm);
 }
 
 export function doLoan(state: GameState, firmId: number, amount: number): CmdResult {

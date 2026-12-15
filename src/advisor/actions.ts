@@ -4,6 +4,7 @@
 // come from plain-language prompts (parsed here, no network) or from the AI's ACTIONS line, and are
 // shown to the player for approval before they run unless "act without asking" is on.
 
+import { CHIP, CHIPS, chipEconomics, chipPrice, gpuFleet, gpuRoom } from '../sim/gpus';
 import { BUILDINGS, PARCEL_SIZE, TECHS, bdef, canBuild, derived, minBid, type GameState, type Parcel } from '../sim';
 import type { Game } from '../game/controller';
 import { findBuildingType, money } from './chief';
@@ -21,9 +22,11 @@ export type AgentAction =
   | { do: 'ccs'; on: boolean }
   | { do: 'pact' }
   | { do: 'community'; amount: number }
+  | { do: 'buy_gpus'; chip: string; count?: number }
+  | { do: 'gpu_contract'; chip: string; months: number }
   | { do: 'open'; window: string };
 
-const WINDOWS = ['land', 'power', 'finance', 'market', 'trade', 'research', 'ops', 'town', 'goals', 'learn', 'system'];
+const WINDOWS = ['land', 'power', 'finance', 'market', 'compute', 'trade', 'research', 'ops', 'town', 'goals', 'learn', 'system'];
 
 export function describeAction(a: AgentAction): string {
   switch (a.do) {
@@ -53,7 +56,25 @@ export function describeAction(a: AgentAction): string {
       return 'Propose a footprint pact to every firm (cut plant emissions 30% for two years)';
     case 'community':
       return `Fund ${money(a.amount)} of housing, parks and schools`;
+    case 'buy_gpus':
+      return `Buy ${a.count ? a.count.toLocaleString('en-US') : 'as many'} ${CHIP[a.chip]?.short ?? a.chip}s${a.count ? '' : ' as fit the empty AI hall space'} and rent them out`;
+    case 'gpu_contract':
+      return `Put your ${CHIP[a.chip]?.short ?? a.chip}s on a ${a.months}-month rental contract`;
   }
+}
+
+/** The chip that earns the most per megawatt today. */
+export function bestChip(s: GameState): string {
+  let best = 'h100';
+  let v = -1;
+  for (const c of CHIPS) {
+    const e = chipEconomics(s, c.id, s.firms[0]);
+    if (e.perMWHour > v) {
+      v = e.perMWHour;
+      best = c.id;
+    }
+  }
+  return best;
 }
 
 /** Unowned parcels worth buying: plenty of grid allotment, affordable, no river (floods). */
@@ -108,6 +129,15 @@ export function parseOrders(s: GameState, text: string): AgentAction[] | null {
     else if (/\b(buy|purchase|acquire|get)\b.*\b(land|parcel|site|lot)\b/.test(part)) {
       const id = part.match(/#\s*(\d+)/);
       out.push(id ? { do: 'buy_land', parcel: Number(id[1]) } : { do: 'buy_land' });
+    } else if (/\b(a100|h100|h200|b200|b300|gpu|chip|accelerator)s?\b/.test(part) && /\b(buy|purchase|order|get|add|fill)\b/.test(part)) {
+      const chip = CHIPS.find((c) => part.includes(c.id))?.id ?? bestChip(s);
+      const n = part.match(/(?<![a-z\d])(\d[\d,]*)\s*(k\b|thousand)?/);
+      const count = n ? Number(n[1]!.replace(/,/g, '')) * (n[2] ? 1000 : 1) : undefined;
+      out.push({ do: 'buy_gpus', chip, ...(count ? { count } : {}) });
+    } else if (/\b(a100|h100|h200|b200|b300|gpu|chip)s?\b/.test(part) && /\b(contract|reserve|lock)\b/.test(part)) {
+      const chip = CHIPS.find((c) => part.includes(c.id))?.id ?? gpuFleet(s, 0)[0]?.chip.id ?? 'h100';
+      const m = Number(part.match(/(\d+)\s*month/)?.[1] ?? 0) || (Number(part.match(/(\d+)\s*year/)?.[1] ?? 0) * 12 || 12);
+      out.push({ do: 'gpu_contract', chip, months: m <= 6 ? 6 : m <= 12 ? 12 : 24 });
     } else if (/\b(data ?cent(er|re)|campus)\b/.test(part) && /\b(set up|build|make|create|start|open)\b/.test(part)) {
       out.push({ do: 'data_center', size: /\bgpu|ai\b/.test(part) ? 'gpu' : /liquid/.test(part) ? 'liquid' : 'air' });
     } else if (/\b(build|place|construct|add|put)\b/.test(part)) {
@@ -186,6 +216,12 @@ export function sanitizeActions(raw: unknown): AgentAction[] {
         break;
       case 'community':
         if (Number(o['amount']) > 0) out.push({ do: 'community', amount: Math.min(50e6, Number(o['amount'])) });
+        break;
+      case 'buy_gpus':
+        if (typeof o['chip'] === 'string' && CHIP[o['chip']]) out.push({ do: 'buy_gpus', chip: o['chip'], ...(Number(o['count']) > 0 ? { count: Math.min(20000, Math.floor(Number(o['count']))) } : {}) });
+        break;
+      case 'gpu_contract':
+        if (typeof o['chip'] === 'string' && CHIP[o['chip']]) out.push({ do: 'gpu_contract', chip: o['chip'], months: Number(o['months']) <= 6 ? 6 : Number(o['months']) <= 12 ? 12 : 24 });
         break;
     }
   }
@@ -306,6 +342,26 @@ function runActionsInner(game: Game, actions: AgentAction[], openWin?: (id: stri
         add(r.ok, r.msg || `Funded ${money(a.amount)} of town projects.`);
         break;
       }
+      case 'buy_gpus': {
+        const def = CHIP[a.chip]!;
+        const room = gpuRoom(s, 0);
+        const price = chipPrice(s, a.chip);
+        const fit = Math.floor((room.free * 1000) / def.kw);
+        const n = a.count ?? Math.min(fit, def.maxOrder, Math.floor(Math.max(0, s.firms[0]!.cash - 40e6) / price));
+        if (n <= 0) {
+          add(false, room.cap <= 0 ? 'Build an AI compute hall first: chips need its power and cooling.' : room.free <= 0 ? 'The AI halls are full: build another AI compute hall first.' : 'Not enough cash for even one chip after keeping a reserve.');
+          break;
+        }
+        const r = game.exec({ t: 'buyGpus', firm: 0, chip: a.chip, qty: n }, !liveMode);
+        add(r.ok, r.msg);
+        if (r.ok) openWin?.('compute');
+        break;
+      }
+      case 'gpu_contract': {
+        const r = game.exec({ t: 'gpuContract', firm: 0, chip: a.chip, months: a.months }, true);
+        add(r.ok, r.msg);
+        break;
+      }
       case 'water_deal': {
         const made = derived(s)[0]?.desalAF ?? 0;
         const r = game.exec({ t: 'waterDeal', firm: 0, qtyDay: a.qty ?? Math.floor(made * 0.8), months: (a.years ?? 10) * 12 }, true);
@@ -327,5 +383,7 @@ using only these verbs (they are shown to the CEO for approval, then run through
 {"do":"research","tech":"<tech id>"}  tech ids: ${TECHS.map((t) => t.id).join(', ')}
 {"do":"water_deal","qty":40,"years":10}  (sell desalinated water to the town)
 {"do":"ccs","on":true}  (carbon capture on fossil plants, after research)   {"do":"pact"}  (footprint pact)   {"do":"community","amount":5000000}
+{"do":"buy_gpus","chip":"a100"|"h100"|"h200"|"b200"|"b300","count":2000}  (own chips in your AI compute halls, rented by the GPU-hour; omit count to fill the empty space)
+{"do":"gpu_contract","chip":"h100","months":6|12|24}  (lock a rental contract, 5-15% below spot, always busy)
 {"do":"speed","speed":0-3}   {"do":"run","days":30}   {"do":"ppa","mw":50,"months":24}   {"do":"loan","amount":50000000}   {"do":"open","window":"power"}
 Never invent other verbs. Leave the ACTIONS line out for questions.`;

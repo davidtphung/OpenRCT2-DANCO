@@ -10,7 +10,8 @@ import { ACTION_GUIDE, describeAction, parseOrders, runActions, splitAiActions, 
 import { autopilotTurn, reserve, type AutoStep } from '../advisor/autopilot';
 import { playbookFor } from '../advisor/playbooks';
 import { track } from '../platform/telemetry';
-import { assetsText, bestBets, chiefAnswer, chiefBriefing, contractsText, findBuildingType, investmentMemo, marketsText, memoText, money, projectsText, returnsText } from '../advisor/chief';
+import { assetsText, bestBets, chiefAnswer, chiefBriefing, contractsText, findBuildingType, investmentMemo, marketsText,
+  computeText, memoText, money, projectsText, returnsText } from '../advisor/chief';
 import type { Game } from '../game/controller';
 import { FAQ, faqAnswer } from '../advisor/rules';
 import { gameSummary } from '../advisor/summary';
@@ -38,6 +39,7 @@ const BRIEFS: { id: string; label: string; q: string }[] = [
   { id: 'assets', label: 'Assets', q: 'What do I own?' },
   { id: 'contracts', label: 'Contracts', q: 'What are my contracts worth?' },
   { id: 'markets', label: 'Markets', q: 'What are the markets doing?' },
+  { id: 'compute', label: 'Chips', q: 'How are GPU prices and my chips doing?' },
   { id: 'best', label: 'Best bets', q: 'What should I build next for the best return?' },
 ];
 
@@ -53,6 +55,8 @@ function briefFor(s: GameState, id: string): string {
       return contractsText(s);
     case 'markets':
       return marketsText(s);
+    case 'compute':
+      return computeText(s);
     case 'best': {
       const b = bestBets(s, 3);
       return b.length ? b.map((m, i) => `${i + 1}. ${m.name}: ${money(m.capex)}, online ${m.timeline.onlineDate}, ${money(m.net)} a year, payback ${m.paybackYears!.toFixed(1)} years, 10-yr NPV ${money(m.npv10)}`).join('\n') : 'Nothing pays back on its own at today’s prices.';

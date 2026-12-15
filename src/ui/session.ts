@@ -18,8 +18,8 @@ import {
   type SaveEnvelope,
   type SaveMeta,
 } from '../platform';
-import { dateLabel, dayOf, loadState, saveState, scenario, type GameState, type MarketBaseline, region } from '../sim';
-import { fetchHazards, fetchConditions, getMarketSnapshot, fixedSnapshot, seededSnapshot, snapshotBadge, seasonalFactors } from '../market/client';
+import { CHIPS, dateLabel, dayOf, loadState, saveState, scenario, type GameState, type MarketBaseline, region } from '../sim';
+import { fetchGpuBoard, fetchHazards, fetchConditions, getMarketSnapshot, fixedSnapshot, seededSnapshot, snapshotBadge, seasonalFactors } from '../market/client';
 import { badgeOf, type MarketSnapshot } from '../market/types';
 
 export const env = readEnv();
@@ -89,7 +89,13 @@ export async function baselineFor(regionId: string, mode: 'real' | 'fixed'): Pro
   provenance.retailCommercial = { source: snapshot.retailCommercial.source, asOf: snapshot.retailCommercial.asOf, badge: badgeOf(snapshot.retailCommercial) };
   provenance.overall = { source: mode === 'fixed' ? 'Fixed scenario snapshot' : 'Market backend', asOf: snapshot.fetchedAt, badge: snapshotBadge(snapshot) };
   const reg = region(regionId);
-  const [liveEvents, conditions] = mode === 'real' ? await Promise.all([fetchHazards(reg.lat, reg.lon), fetchConditions(reg.lat, reg.lon)]) : [[], undefined];
+  const [liveEvents, conditions, board] = mode === 'real' ? await Promise.all([fetchHazards(reg.lat, reg.lon), fetchConditions(reg.lat, reg.lon), fetchGpuBoard()]) : [[], undefined, null];
+  // Live GPU rental prices by chip (median $/GPU-hour on the marketplace), for the chips the board covers.
+  let chips: Record<string, number> | undefined;
+  for (const c of CHIPS) {
+    const q = board?.quotes.find((x) => x.id === c.vast);
+    if (q && q.usdPerGpuHour > 0) (chips ??= {})[c.id] = q.usdPerGpuHour;
+  }
   return {
     snapshot,
     baseline: {
@@ -103,6 +109,7 @@ export async function baselineFor(regionId: string, mode: 'real' | 'fixed'): Pro
       provenance,
       liveEvents,
       conditions,
+      ...(chips ? { chips } : {}),
     },
   };
 }
@@ -131,6 +138,7 @@ export async function refreshLiveData(state: GameState): Promise<boolean> {
   b.liveWholesale = Number.isFinite(liveW) ? liveW : undefined;
   b.retailIndustrialCents = baseline.retailIndustrialCents;
   b.retailCommercialCents = baseline.retailCommercialCents;
+  if (baseline.chips) b.chips = { ...b.chips, ...baseline.chips };
   for (const [sym, v] of Object.entries(baseline.commodities)) {
     if ((baseline.provenance[sym]?.badge ?? 'OFFLINE') !== 'OFFLINE' && Number.isFinite(v) && v > 0) {
       b.commodities[sym] = v;

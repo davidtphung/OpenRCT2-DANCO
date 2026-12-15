@@ -39,6 +39,8 @@ import {
   type Parcel,
   townLabel,
   townSize,
+  ownedChips,
+  ownGpuMW,
 } from '../sim';
 import { Renderer, type OverlayId } from '../render/renderer';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
@@ -330,6 +332,7 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
       else if (k === 'p') toggleWin('power');
       else if (k === 'f') toggleWin('finance');
       else if (k === 'm') toggleWin('market');
+      else if (k === 'x') toggleWin('compute');
       else if (k === 't') toggleWin('trade');
       else if (k === 'e') toggleWin('research');
       else if (k === 'o') toggleWin('ops');
@@ -617,7 +620,7 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
 
       <aside class="side" aria-label="Details">
         {selB ? (
-          <BuildingPanel state={s} b={selB} game={game} onLearn={openLearn} onClose={() => setSel(null)} />
+          <BuildingPanel state={s} b={selB} game={game} onLearn={openLearn} onClose={() => setSel(null)} onCompute={() => !open.includes('compute') && toggleWin('compute')} />
         ) : selP ? (
           <ParcelPanel state={s} p={selP} game={game} onLearn={openLearn} onClose={() => setSel(null)} />
         ) : small && !advisorOpen ? (
@@ -799,7 +802,7 @@ function ProblemBox(props: { state: GameState; b: Building; game: Game }) {
   );
 }
 
-function BuildingPanel(props: { state: GameState; b: Building; game: Game; onLearn: (id: string) => void; onClose: () => void }) {
+function BuildingPanel(props: { state: GameState; b: Building; game: Game; onLearn: (id: string) => void; onClose: () => void; onCompute?: () => void }) {
   const { state: s, b, game } = props;
   const def = bdef(b.type);
   const owner = s.firms[b.firm]!;
@@ -888,6 +891,11 @@ function BuildingPanel(props: { state: GameState; b: Building; game: Game; onLea
             }}
           >
             Demolish
+          </button>
+        )}
+        {mine && def.hall?.class === 'gpu' && (
+          <button class="btn small primary" onClick={props.onCompute} data-testid="hall-buy-chips" title="Buy H100s, B300s and more for this hall, and rent them out by the hour">
+            Buy chips
           </button>
         )}
         {learnId && (
@@ -1063,8 +1071,10 @@ function economyStats(s: GameState): { computeMW: number; chips: string; goods: 
   const gpuMW = d.halls.filter((b) => bdef(b.type).hall!.class === 'gpu').reduce((a, b) => a + bdef(b.type).hall!.itMW, 0);
   const otherMW = d.hallCap.air + d.hallCap.liquid;
   const computeMW = gpuMW + otherMW;
-  // About 1.4 kW of IT per accelerator (chip, host and network) and 0.6 kW per CPU server.
-  const gpus = Math.round((gpuMW * 1000) / 1.4);
+  // Your own chips are counted exactly; tenants' space is estimated at about 1.4 kW of IT per
+  // accelerator (chip, host and network) and 0.6 kW per CPU server.
+  const owned = ownedChips(s.firms[0]!);
+  const gpus = owned + Math.round((Math.max(0, gpuMW - ownGpuMW(s.firms[0]!)) * 1000) / 1.4);
   const servers = Math.round((otherMW * 1000) / 0.6);
   const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `${n}`);
   const chips = gpus > 0 ? `≈ ${k(gpus)} GPUs${servers ? ` + ${k(servers)} servers` : ''}` : servers > 0 ? `≈ ${k(servers)} servers` : 'none yet';

@@ -56,16 +56,18 @@ import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import type { Game } from '../game/controller';
 import { money, mw, pct, price, qty, signedPct } from './fmt';
 import { RateCard, SaveList } from './screens';
+import { ComputeWin } from './ComputeWin';
 import { auth, loadGame, saves, snapshots, sync } from './session';
 import { setTelemetryOn, telemetryOn } from '../platform/telemetry';
 import { BadgeTag, Bar, DispatchChart, LineChart, Meter, Spark, Term, Win } from './widgets';
 
-export type WinId = 'land' | 'power' | 'finance' | 'market' | 'trade' | 'research' | 'ops' | 'town' | 'goals' | 'learn' | 'system';
+export type WinId = 'land' | 'power' | 'finance' | 'market' | 'compute' | 'trade' | 'research' | 'ops' | 'town' | 'goals' | 'learn' | 'system';
 export const WINDOWS: { id: WinId; title: string; short: string; key: string }[] = [
   { id: 'land', title: 'Land office', short: 'Land', key: 'G' },
   { id: 'power', title: 'Power', short: 'Power', key: 'P' },
   { id: 'finance', title: 'Finance', short: 'Finance', key: 'F' },
   { id: 'market', title: 'Commodities market', short: 'Market', key: 'M' },
+  { id: 'compute', title: 'Compute market', short: 'Compute', key: 'X' },
   { id: 'trade', title: 'Rivals and trade', short: 'Trade', key: 'T' },
   { id: 'research', title: 'Research', short: 'Research', key: 'E' },
   { id: 'ops', title: 'Operations', short: 'Ops', key: 'O' },
@@ -90,6 +92,7 @@ export function GameWindows(props: { game: Game; open: WinId[]; onClose: (id: Wi
       {open.includes('power') && <PowerWin {...wp('power')} />}
       {open.includes('finance') && <FinanceWin {...wp('finance')} />}
       {open.includes('market') && <MarketWin {...wp('market')} />}
+      {open.includes('compute') && <ComputeWin {...wp('compute')} />}
       {open.includes('trade') && <TradeWin {...wp('trade')} />}
       {open.includes('research') && <ResearchWin {...wp('research')} />}
       {open.includes('ops') && <OpsWin {...wp('ops')} />}
@@ -351,6 +354,7 @@ function PowerWin(props: WP) {
 const LEDGER_LABEL: Record<keyof Ledger, string> = {
   energySales: 'Energy sales',
   leases: 'Compute leases',
+  gpuRent: 'GPU rental',
   goods: 'Goods sold',
   quantum: 'Quantum contracts',
   trading: 'Trading and deals',
@@ -377,14 +381,17 @@ function FinanceWin(props: WP) {
   const [tab, setTab] = useState('This month');
   const last = firm.history[firm.history.length - 1];
   const limit = loanLimit(s, firm);
-  const line = (k: keyof Ledger, negative: boolean) =>
-    Math.abs(firm.ledger[k]) + Math.abs(last?.ledger[k] ?? 0) < 1 ? null : (
+  const line = (k: keyof Ledger, negative: boolean) => {
+    const now = firm.ledger[k] ?? 0;
+    const prev = last?.ledger[k] ?? 0;
+    return Math.abs(now) + Math.abs(prev) < 1 ? null : (
       <tr key={k}>
         <td>{LEDGER_LABEL[k]}</td>
-        <td class={`right num ${negative ? 'neg' : 'pos'}`}>{money(negative ? -firm.ledger[k] : firm.ledger[k])}</td>
-        <td class="right num muted">{last ? money(negative ? -last.ledger[k] : last.ledger[k]) : ''}</td>
+        <td class={`right num ${negative ? 'neg' : 'pos'}`}>{money(negative ? -now : now)}</td>
+        <td class="right num muted">{last ? money(negative ? -prev : prev) : ''}</td>
       </tr>
     );
+  };
   return (
     <Win title="Finance" onClose={props.onClose} width={480} tabs={['This month', 'History', 'Loan']} tab={tab} onTab={setTab} id="finance">
       {tab === 'This month' && (

@@ -9,6 +9,7 @@ import { BAL, bdef, COMMODITY, TECH } from './data';
 import { derived, touch } from './derived';
 import { classIndex, consume, newFirmTick, type Env, type FirmTick } from './grid';
 import { logEvent } from './log';
+import { gpuHour, OPEX_SHARE, ownGpuMW } from './gpus';
 import type { Firm, GameState, HallClass } from './types';
 
 const HALL_CLASSES: HallClass[] = ['air', 'liquid', 'gpu'];
@@ -32,13 +33,23 @@ export function firmDemand(state: GameState, f: number, env: Env): FirmTick {
   // --- data halls
   let it = 0;
   let heat = 0;
+  const ownMW = ownGpuMW(firm);
   for (const c of HALL_CLASSES) {
-    const cap = d.hallCap[c];
+    // AI hall space taken by the firm's own chips is not available to tenants.
+    const cap = c === 'gpu' ? Math.max(0, d.hallCap.gpu - ownMW) : d.hallCap[c];
     if (firm.leasedMW[c] > cap) firm.leasedMW[c] = cap;
     const load = firm.dcTripped ? 0 : firm.leasedMW[c] * 0.9 + (cap - firm.leasedMW[c]) * 0.06;
     it += load;
     heat += load * COOL_FACTOR[c];
   }
+  if (ownMW > 0 && !firm.dcTripped) {
+    const g = gpuHour(state, firm, Math.max(0, d.hallCap.gpu - firm.leasedMW.gpu), env.fx.computeDemand);
+    it += g.itMW;
+    heat += g.itMW * COOL_FACTOR.gpu;
+    ft.gpuRev = g.revenue;
+    ft.gpuOpex = g.opex;
+    ft.gpuBusyMW = g.busyMW;
+  } else if (ownMW > 0) ft.gpuOpex = gpuHour(state, firm, 0, 1).opex;
   ft.itMW = it;
   ft.heatMW = heat;
 
@@ -149,6 +160,14 @@ export function applyIndustry(state: GameState, f: number, ft: FirmTick, env: En
     firm.stats.itServed += leased * avail;
     firm.stats.itDemand += leased;
     firm.stats.computeMWmonths += (leased * avail) / 720;
+  }
+  if (ft.gpuRev > 0 || ft.gpuOpex > 0) {
+    const rent = ft.gpuRev * avail;
+    const cost = ft.gpuOpex + rent * OPEX_SHARE;
+    firm.cash += rent - cost;
+    firm.ledger.gpuRent = (firm.ledger.gpuRent ?? 0) + rent;
+    firm.ledger.maintenance += cost;
+    firm.stats.computeMWmonths += (ft.gpuBusyMW * avail) / 720;
   }
   for (const b of d.halls) b.eff = avail;
   for (const b of d.coolers) b.eff = fCool;
@@ -309,7 +328,7 @@ export function dailyIndustry(state: GameState, env: Env): void {
     let total = 0;
     for (const firm of state.firms) {
       const d = D[firm.id]!;
-      const spare = d.hallCap[c] - firm.leasedMW[c];
+      const spare = d.hallCap[c] - (c === 'gpu' ? ownGpuMW(firm) : 0) - firm.leasedMW[c];
       let a = 0;
       if (firm.alive && spare > 0.01 && !firm.dcTripped) {
         const cleanShare = d.cleanMW + d.fossilMW > 0 ? d.cleanMW / (d.cleanMW + d.fossilMW) : 0;
@@ -322,8 +341,8 @@ export function dailyIndustry(state: GameState, env: Env): void {
       const a = attract[firm.id] ?? 0;
       if (a <= 0) continue;
       const d = D[firm.id]!;
-      const spare = d.hallCap[c] - firm.leasedMW[c];
-      firm.leasedMW[c] += Math.min(spare, (rate * a) / Math.max(1, total));
+      const spare = d.hallCap[c] - (c === 'gpu' ? ownGpuMW(firm) : 0) - firm.leasedMW[c];
+      firm.leasedMW[c] += Math.max(0, Math.min(spare, (rate * a) / Math.max(1, total)));
       if (firm.leaseMult > 1.3) firm.leasedMW[c] *= 0.99;
     }
   }

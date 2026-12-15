@@ -22,3 +22,4 @@ export { dateLabel, clockLabel, dayOf, hourOf, yearOf, monthOf, seasonOf, outdoo
 export { MAP_SIZE, PARCEL_SIZE, PARCEL_PITCH, TOKEN_PIPS } from './mapgen';
 export { hash2, hashString } from './rng';
 export { isRoadTile } from './agents';
+export { CHIP, CHIPS, chipEconomics, chipPrice, chipRent, chipRentHistory, CONTRACT_TERMS, gpuFleet, gpuFleetValue, gpuRoom, ownedChips, ownGpuMW, resalePrice, spotUtil, type ChipDef, type FleetRow, type GpuRoom } from './gpus';

@@ -1302,6 +1302,7 @@ var VastProvider = class extends BaseProvider {
 
 // server/market/gpuBoard.ts
 var GPU_MODELS = [
+  { id: "B300", label: "NVIDIA B300", tier: "frontier" },
   { id: "B200", label: "NVIDIA B200", tier: "frontier" },
   { id: "H200", label: "NVIDIA H200", tier: "frontier" },
   { id: "H100 SXM", label: "NVIDIA H100 SXM", tier: "frontier" },
@@ -4334,6 +4335,53 @@ var codex_default = {
       ]
     },
     {
+      id: "gpu-market",
+      category: "market",
+      title: "GPU rental and compute markets",
+      summary: "AI chips are rented out by the hour. Owning them earns far more per megawatt than leasing hall space, but costs far more up front and loses value as newer chips arrive.",
+      body: [
+        "AI models are trained and run on accelerators, mostly NVIDIA GPUs such as the A100, H100, H200 and the Blackwell B200 and B300. Cloud companies and marketplaces rent them out by the GPU-hour. Prices differ a lot by chip: in late 2026 an older A100 rented for under a dollar an hour on open marketplaces, an H100 for roughly two to three dollars and a B300 for several times that.",
+        "There are two ways to make money from a data center built for AI. A colocation provider leases space, power and cooling to tenants who install their own chips, and is paid per kilowatt per month. A GPU cloud buys the chips itself and rents them by the hour. The cloud earns far more per megawatt, but a single top chip with its share of the server and network costs tens of thousands of dollars, so a 100 MW building full of them costs billions.",
+        "Rentals are sold two ways. On-demand (spot) capacity is paid by the hour at today's price and can sit idle. Reserved capacity is contracted for months or years at a lower price, which gives the owner steady income. Rental prices for each chip tend to fall as newer, faster chips arrive, so owners need their chips to pay back quickly.",
+        "Power is often the real limit. A chip is only useful in a building with enough grid power and cooling, which is why compute providers compare chips by what a megawatt earns, and why powered land with a grid connection is so valuable."
+      ],
+      strengths: [],
+      limits: [],
+      inGame: "Open the Compute market window (X). The price board shows each chip's rent, how busy it stays, its power and price, what a megawatt earns and how fast it pays back. Buy chips for your AI compute halls; they arrive after a lead time and rent on the spot market, or lock a 6, 12 or 24-month contract. Tenants cannot use space your chips take; buying space back from tenants costs about a month of their rent. In Real-World Mode the prices start from the live Vast.ai marketplace median for each chip.",
+      claims: [
+        {
+          text: "On the Vast.ai marketplace in December 2026, the median on-demand price was under $1 per GPU-hour for an A100, about $3 for an H100 and roughly $9 for a B300.",
+          sources: [
+            "vast-gpu-marketplace"
+          ],
+          simplified: false
+        },
+        {
+          text: "Each newer NVIDIA data center GPU generation draws more power per chip: about 400 W for an A100 SXM, about 700 W for an H100 SXM and about 1,000 W or more for Blackwell chips.",
+          sources: [
+            "nvidia-datasheets"
+          ],
+          simplified: true
+        },
+        {
+          text: "Owning the chips earns more per megawatt than leasing space to tenants but needs far more capital; in-game prices per installed chip are teaching values.",
+          sources: [],
+          simplified: true
+        },
+        {
+          text: "Rental prices for a given chip tend to fall as newer chips arrive.",
+          sources: [
+            "vast-gpu-marketplace"
+          ],
+          simplified: true
+        }
+      ],
+      related: [
+        "data-center",
+        "powered-land"
+      ]
+    },
+    {
       id: "pue",
       category: "industry",
       title: "PUE (power usage effectiveness)",
@@ -5239,6 +5287,11 @@ var codex_default = {
       id: "clean-investment",
       term: "Clean-energy investment",
       short: "In the game, a firm's total spending on building low-emission power and storage. The highest total wins if the Global Footprint ends the game."
+    },
+    {
+      id: "gpu-market",
+      term: "GPU rental",
+      short: "Renting AI chips by the hour. Spot capacity is paid at today's price; reserved capacity is contracted for months at a lower price."
     }
   ]
 };
@@ -5270,6 +5323,7 @@ POWER MARKET
 DATA CENTRES AND INDUSTRY
 - Data halls (air, liquid-cooled, GPU) are heavy steady loads. They need cooling plants on your land (dry coolers use fans and no water but more power, and struggle in heat; evaporative coolers use water). Without enough cooling, halls throttle or trip.
 - Halls lease their capacity to tenants at the market lease rate; GPU halls follow the live GPU rental price. Going down breaks uptime promises (SLAs) and costs money and reputation.
+- AI compute halls can also hold your OWN chips (A100, H100, H200, B200, B300), bought in the Compute market window and rented by the GPU-hour: spot (today's price, sometimes idle) or a 6/12/24-month contract (5-15% below spot, always busy, cannot sell until it ends). Owning earns several times more per MW than leasing space but costs tens of thousands of dollars per chip, chips arrive after a lead time (B300 about 120 days), suppliers cap each order, and rental prices fall every year as newer chips arrive. Compare chips by what a megawatt earns.
 - Mines need a parcel with the right resource underfoot and triple that parcel's market-roll yield. Factories turn materials into goods.
 
 MARKET ROLL AND EVENTS

@@ -5,6 +5,7 @@
 // Footprint stays critical too long the game ends in catastrophe and the firm
 // that invested most in clean energy takes the win.
 
+import { ownGpuMW } from './gpus';
 import { BAL, bdef, scenario as scenarioOf } from './data';
 import { derived } from './derived';
 import { netWorth } from './economy';
@@ -93,7 +94,7 @@ export function objectiveStatus(state: GameState, o: ObjectiveDef, firmId = 0): 
       return { text: `Net worth of $${(o.target / 1e6).toFixed(0)}M`, done: nw >= o.target, progress: pct(nw, o.target), detail: `$${(nw / 1e6).toFixed(0)}M` };
     }
     case 'computeMW': {
-      const mw = firm.leasedMW.air + firm.leasedMW.liquid + firm.leasedMW.gpu;
+      const mw = firm.leasedMW.air + firm.leasedMW.liquid + firm.leasedMW.gpu + ownGpuMW(firm, true);
       return { text: `Lease ${o.target} MW of compute`, done: mw >= o.target, progress: pct(mw, o.target), detail: `${mw.toFixed(0)} MW` };
     }
     case 'reliability': {

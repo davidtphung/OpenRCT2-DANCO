@@ -32,6 +32,17 @@ describe('Chief of Staff orders', () => {
     expect(parseOrders(s, 'fast forward 3 months')).toEqual([{ do: 'run', days: 90 }]);
     expect(parseOrders(s, 'borrow $50M')).toEqual([{ do: 'loan', amount: 50e6 }]);
     expect(parseOrders(s, 'research liquid cooling')).toEqual([{ do: 'research', tech: 'liquid-cooling' }]);
+    expect(parseOrders(s, 'buy 2000 b300s')).toEqual([{ do: 'buy_gpus', chip: 'b300', count: 2000 }]);
+    expect(parseOrders(s, 'buy 4k H100s')).toEqual([{ do: 'buy_gpus', chip: 'h100', count: 4000 }]);
+    expect(parseOrders(s, 'fill the hall with gpus')).toEqual([{ do: 'buy_gpus', chip: 'b300' }]);
+    expect(parseOrders(s, 'put my h200s on a 2 year contract')).toEqual([{ do: 'gpu_contract', chip: 'h200', months: 24 }]);
+  });
+
+  it('buys chips through the game rules and explains what is missing', () => {
+    const s = start();
+    const g = fakeGame(s);
+    expect(runActions(g, [{ do: 'buy_gpus', chip: 'h100' }])[0]!.msg).toMatch(/AI compute hall first/);
+    expect(sanitizeActions([{ do: 'buy_gpus', chip: 'b300', count: 999999 }, { do: 'buy_gpus', chip: 'z900' }])).toEqual([{ do: 'buy_gpus', chip: 'b300', count: 20000 }]);
   });
 
   it('runs a data center order end to end through game commands', () => {

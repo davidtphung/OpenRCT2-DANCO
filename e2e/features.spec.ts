@@ -122,3 +122,36 @@ test('Autopilot: the Chief of Staff runs the company as time passes', async ({ p
   await expect(page.getByTestId('autopilot-log')).toContainText('Substation', { timeout: 40_000 });
   expect(errors).toEqual([]);
 });
+
+test('Compute market: chip prices, the buy screen and the Chief of Staff chips brief', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signIn(page, 'chips@example.com');
+  await page.getByTestId('menu-new').click();
+  await page.locator('[data-region=texas] .hit').click();
+  await page.getByRole('radio', { name: 'Fixed Scenario Mode' }).click();
+  await page.getByTestId('start-game').click();
+  await expect(page.locator('canvas.map')).toBeVisible();
+  await page.getByTestId('win-compute').click();
+  const win = page.locator('[data-win=compute]');
+  await expect(win).toBeVisible();
+  await expect(page.getByTestId('chip-board')).toContainText('B300');
+  await expect(page.getByTestId('chip-board').locator('tbody tr')).toHaveCount(5);
+  await expect(page.getByTestId('chip-b300')).toContainText('best per MW');
+  // Clicking a chip opens the buy screen, which explains what is needed first.
+  await page.getByTestId('chip-h100').click();
+  await expect(page.getByTestId('buy-chip-h100')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('gpu-steps')).toContainText('AI compute hall');
+  await page.getByTestId('gpu-qty').fill('2000');
+  await expect(page.getByTestId('gpu-buy')).toContainText('2,000 H100s');
+  await page.getByTestId('gpu-buy').click();
+  await expect(page.getByTestId('gpu-msg')).toContainText('Research AI compute halls');
+  // The Chief of Staff knows the chip market.
+  await page.getByTestId('brief-compute').click();
+  await expect(page.getByTestId('ask-numbers').first()).toContainText('B300');
+  await page.getByTestId('ask-input').fill('buy 2000 b300s');
+  await page.getByTestId('ask-send').click();
+  await expect(page.getByTestId('ask-orders').first()).toContainText('Buy 2,000 B300s');
+  expect(errors).toEqual([]);
+});

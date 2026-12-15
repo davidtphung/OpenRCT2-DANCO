@@ -5,6 +5,7 @@
 // live markets say. Pure functions of GameState; no network. The same briefing is sent to the AI
 // Chief of Staff (OpenRouter) as grounded context, so the AI reasons from real numbers.
 
+import { CHIPS, chipEconomics, gpuFleet, gpuRoom } from '../sim/gpus';
 import {
   BAL,
   BState,
@@ -442,6 +443,25 @@ export function cityText(s: GameState): string {
 
 // ---------------------------------------------------------------- briefing and routing
 
+/** The compute market and the firm's own chips. */
+export function computeText(s: GameState): string {
+  const f = s.firms[0]!;
+  const room = gpuRoom(s, 0);
+  const rows = CHIPS.map((c) => ({ c, e: chipEconomics(s, c.id, f) }));
+  const best = rows.reduce((a, b) => (b.e.perMWHour > a.e.perMWHour ? b : a));
+  const lines = rows.map(
+    ({ c, e }) =>
+      `${c.short}: $${e.rent.toFixed(2)}/GPU-hr, ${(e.util * 100).toFixed(0)}% busy, ${money(e.price)} installed, ${c.kw} kW (${e.chipsPerMW} per MW), earns ${money(e.perMWHour * 720)} per MW a month, payback ${Number.isFinite(e.paybackMonths) && e.paybackMonths < 120 ? `${e.paybackMonths.toFixed(0)} months` : 'never'}, delivery ${c.leadDays}+ days`,
+  );
+  const fleet = gpuFleet(s, 0);
+  const own = fleet.length
+    ? fleet.map((r) => `${r.chip.short}: ${r.installed.toLocaleString('en-US')} installed${r.onOrder ? `, ${r.onOrder.toLocaleString('en-US')} on order` : ''}${r.underContract ? `, ${r.underContract.toLocaleString('en-US')} on contract at $${(r.contractPrice ?? 0).toFixed(2)}` : ''}, worth ${money(r.value)} used`).join('\n')
+    : 'You own no chips. AI compute hall space is leased to tenants who bring their own.';
+  const hall = room.cap > 0 ? `AI hall space ${room.cap.toFixed(0)} MW: your chips ${room.own.toFixed(1)} MW, tenants ${room.tenants.toFixed(1)} MW, empty ${room.free.toFixed(1)} MW.` : 'No AI compute hall yet: research AI compute halls, then build one, before buying chips.';
+  const tip = room.free >= 1 && f.techs.includes('gpu-halls') ? `Best use of the empty space: ${best.c.short}s (${money(best.e.perMWHour * 720)} per MW a month). Leasing the same space to tenants earns far less but needs no chips.` : `Best chip per megawatt today: ${best.c.short}.`;
+  return [...lines, hall, own, `GPU rent this month so far: ${money(f.ledger.gpuRent ?? 0)}.`, tip].join('\n');
+}
+
 export function chiefBriefing(s: GameState): string {
   const bets = bestBets(s, 3);
   return [
@@ -456,6 +476,8 @@ export function chiefBriefing(s: GameState): string {
     contractsText(s),
     'MARKETS',
     marketsText(s),
+    'COMPUTE AND CHIPS',
+    computeText(s),
     'THE TOWN',
     cityText(s),
     'BEST NEW INVESTMENTS AT TODAY’S PRICES (10-year NPV)',
@@ -474,6 +496,7 @@ export function chiefAnswer(s: GameState, question: string): string | null {
     const bets = bestBets(s, 3);
     return bets.length ? `At today's prices, ranked by 10-year NPV:\n${bets.map((m, i) => `${i + 1}. ${m.name}: ${money(m.capex)}, online ${m.timeline.onlineDate}, ${money(m.net)} a year, payback ${m.paybackYears!.toFixed(1)} years`).join('\n')}` : 'Nothing pays back on its own at today’s prices. Look at Trade or wait for prices to move.';
   }
+  if (/\b(gpu|chip|a100|h100|h200|b200|b300|accelerator)s?\b|compute market|gpu.?hours?/.test(q)) return computeText(s);
   if (/contract|ppa|lease|tenant|hedge|future|supply deal/.test(q)) return contractsText(s);
   if (asksTime || /under construction|projects|building now|in progress/.test(q)) return projectsText(s);
   if (/how am i doing|profit|revenue|cash|money|runway|finances|p&l|earnings|returns?|margin|net worth|loan|debt/.test(q)) return returnsText(s);

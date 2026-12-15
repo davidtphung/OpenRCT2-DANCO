@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "about": "AI accelerators a firm can buy, install in its AI compute halls and rent out by the GPU-hour. Approximate public figures, rounded; educational simulation, not purchasing advice.",
+    "fields": {
+      "kw": "Facility IT power per GPU, all-in: the chip plus its share of the server, network and storage (kW).",
+      "price": "Installed cost per GPU, all-in: chip, server share and networking (US$).",
+      "rent": "Fixed Scenario Mode rental price, on-demand, US$ per GPU-hour. Real-World Mode uses the live marketplace median instead.",
+      "leadDays": "Days from order to installed and renting.",
+      "maxOrder": "Largest single order the supplier will allocate.",
+      "declineYr": "How fast the rental price falls each year as newer chips arrive.",
+      "vast": "The model name on the Vast.ai marketplace, for live prices."
+    },
+    "seedDate": "2026-12-15"
+  },
+  "chips": [
+    { "id": "a100", "name": "NVIDIA A100", "short": "A100", "family": "Ampere", "year": 2020, "memGB": 80, "kw": 0.8, "price": 9000, "rent": 0.75, "leadDays": 10, "maxOrder": 20000, "declineYr": 0.2, "vast": "A100 SXM4", "blurb": "Three generations old. Cheap to buy second-hand and still useful for smaller models, but its rental price falls fastest." },
+    { "id": "h100", "name": "NVIDIA H100", "short": "H100", "family": "Hopper", "year": 2022, "memGB": 80, "kw": 1.3, "price": 30000, "rent": 2.2, "leadDays": 30, "maxOrder": 20000, "declineYr": 0.18, "vast": "H100 SXM", "blurb": "The workhorse that trained a generation of AI models. The deepest rental market, so it is easy to keep busy." },
+    { "id": "h200", "name": "NVIDIA H200", "short": "H200", "family": "Hopper", "year": 2024, "memGB": 141, "kw": 1.3, "price": 35000, "rent": 3.3, "leadDays": 45, "maxOrder": 10000, "declineYr": 0.15, "vast": "H200", "blurb": "An H100 with far more memory. Popular for serving large models, at the same power per chip." },
+    { "id": "b200", "name": "NVIDIA B200", "short": "B200", "family": "Blackwell", "year": 2025, "memGB": 180, "kw": 1.8, "price": 45000, "rent": 5.3, "leadDays": 75, "maxOrder": 6000, "declineYr": 0.12, "vast": "B200", "blurb": "Blackwell generation: about a kilowatt per chip and several times an H100's throughput. Allocation is tight." },
+    { "id": "b300", "name": "NVIDIA B300", "short": "B300", "family": "Blackwell Ultra", "year": 2026, "memGB": 288, "kw": 2.1, "price": 55000, "rent": 6.4, "leadDays": 120, "maxOrder": 4000, "declineYr": 0.08, "vast": "B300", "blurb": "Blackwell Ultra: the most memory and the most power per chip. Earns the most per megawatt, needs liquid cooling, and has the longest wait." }
+  ]
+}
