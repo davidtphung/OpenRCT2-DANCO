@@ -1,7 +1,7 @@
 {
   "name": "powered-land-tycoon-desktop",
   "private": true,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Desktop wrapper for Powered Land Tycoon",
   "author": {
     "name": "David T Phung",

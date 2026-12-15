@@ -589,8 +589,65 @@ export function buildingSprite(type: string, w: number, h: number, firm: string,
   return sprite;
 }
 
-/** Small scenery sprites on a single tile. `kind`: tree0-2, rock, house0-3, shop, block. */
+// ---------------------------------------------------------------- rendered scenery
+// Town buildings, trees and rocks rendered in Blender (art/blender/render_scenery.py). They replace
+// the procedural drawings below once loaded; the drawings remain the fallback.
+const renderedScenery = new Map<string, { img: HTMLImageElement; head: number }>();
+
+export async function preloadRenderedScenery(base = './sprites/scenery/'): Promise<number> {
+  try {
+    const res = await fetch(`${base}manifest.json`);
+    if (!res.ok) return 0;
+    const manifest = (await res.json()) as { kinds?: Record<string, { head: number }> };
+    await Promise.all(
+      Object.entries(manifest.kinds ?? {}).map(async ([name, meta]) => {
+        try {
+          renderedScenery.set(name, { img: await loadImage(`${base}${name}.png`), head: meta.head });
+          renderedVersion++;
+        } catch {
+          // keep the procedural drawing
+        }
+      }),
+    );
+  } catch {
+    return 0;
+  }
+  return renderedScenery.size;
+}
+
+/** Which rendered sprite stands in for a scenery kind in a biome. */
+function sceneryName(kind: string, biome: string): string {
+  const n = Number(kind.replace(/\D/g, '')) || 0;
+  const dry = biome === 'desert';
+  if (kind.startsWith('tree')) return dry ? ['palm', 'cactus', 'scrub', 'scrub'][n % 4]! : `tree${n % 4}`;
+  if (kind === 'rock') return dry ? 'rock1' : 'rock0';
+  if (kind.startsWith('house')) return `house${n % 6}`;
+  if (kind.startsWith('shop')) return `shop${n % 3}`;
+  if (kind.startsWith('block')) return `block${n % 4}`;
+  if (kind.startsWith('tower')) return `tower${n % 4}`;
+  return kind;
+}
+
+function renderedScenerySprite(kind: string, biome: string): Sprite | null {
+  const name = sceneryName(kind, biome);
+  const r = renderedScenery.get(name);
+  if (!r) return null;
+  const key = `rscenery|${name}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const canvas = document.createElement('canvas');
+  canvas.width = r.img.naturalWidth;
+  canvas.height = r.img.naturalHeight;
+  canvas.getContext('2d')!.drawImage(r.img, 0, 0);
+  const sprite: Sprite = { canvas, ox: -HW, oy: -r.head, w: 2 * HW, h: 2 * HH + r.head };
+  cache.set(key, sprite);
+  return sprite;
+}
+
+/** Scenery sprites on a single tile. `kind`: tree0-3, rock, house0-5, shop0-2, block0-3, tower0-3. */
 export function scenerySprite(kind: string, biome: string): Sprite {
+  const rs = renderedScenerySprite(kind, biome);
+  if (rs) return rs;
   const key = `scenery|${kind}|${biome}`;
   const hit = cache.get(key);
   if (hit) return hit;
@@ -643,7 +700,7 @@ export function scenerySprite(kind: string, biome: string): Sprite {
       pen.box(0.22, 0.25, 0.78, 0.7, 0, 9, wall);
       pen.roof(0.22, 0.25, 0.78, 0.7, 9, 6, roof);
       pen.dot(0.84, 0.86, 5, 4, '#3f8f4b');
-    } else if (kind === 'shop') {
+    } else if (kind.startsWith('shop')) {
       pen.box(0.15, 0.2, 0.85, 0.8, 0, 12, '#d8dde2', '#c3c9cf');
       pen.trim(0.15, 0.2, 0.85, 0.8, 7, '#c0504d', 3);
     } else {

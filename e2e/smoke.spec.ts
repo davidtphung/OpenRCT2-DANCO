@@ -77,11 +77,12 @@ test('login, build, simulate, save and continue', async ({ page }) => {
   const built = await page.evaluate(() => {
     const { game } = window.__plt;
     const p = game.state.parcels.find((x) => x.owner === 0)!;
-    return [
-      game.exec({ t: 'build', firm: 0, type: 'substation', x: p.x0, y: p.y0 }),
-      game.exec({ t: 'build', firm: 0, type: 'hall_air', x: p.x0 + 2, y: p.y0 }),
-      game.exec({ t: 'build', firm: 0, type: 'cool_dry', x: p.x0 + 5, y: p.y0 }),
-    ].map((r) => r.ok);
+    // place each at the first free spot on the parcel (a random parcel may have rocks or trees)
+    const place = (type: string) => {
+      for (let dy = 0; dy < 8; dy++) for (let dx = 0; dx < 8; dx++) if (game.exec({ t: 'build', firm: 0, type, x: p.x0 + dx, y: p.y0 + dy }).ok) return true;
+      return false;
+    };
+    return ['substation', 'hall_air', 'cool_dry'].map(place);
   });
   expect(built).toEqual([true, true, true]);
   await page.getByTestId('speed-1').click();
@@ -95,7 +96,9 @@ test('login, build, simulate, save and continue', async ({ page }) => {
   await expect(page.getByTestId('why-price')).toContainText('sets the price');
   await page.getByTestId('win-power').click();
 
-  // --- save, reload, continue
+  // --- save, reload, continue (paused first, so no tick lands between saving and comparing)
+  await page.getByTestId('speed-0').click();
+  await page.waitForTimeout(300);
   await page.getByTestId('win-system').click();
   await page.getByTestId('save-now').click();
   await expect(page.getByTestId('save-note')).toContainText('Saved');

@@ -11,7 +11,11 @@ permissions:
   contents: write
 jobs:
   dmg:
-    runs-on: macos-latest
+    # Intel Mac runners: GitHub's Apple Silicon runners repeatedly dropped this job for capacity
+    # ("not acquired by Runner ... after multiple attempts"). Electron still builds both the
+    # Apple Silicon and Intel apps here, since the shell has no native code.
+    runs-on: macos-13
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,11 +49,13 @@ jobs:
           body: |
             Mac download for Powered Land Tycoon (Apple Silicon and Intel builds).
 
-            This build is **not signed with an Apple Developer ID and not notarized**. The first time, open it with
-            right-click, Open, or allow it under System Settings, Privacy & Security. It has not been tested on a Mac
-            by its author. Market data in the desktop app is bundled seed data, labelled OFFLINE (simulated).
+            Published by NLT143 RESEARCH. Created by David T Phung (https://x.com/davidtphung).
 
-            Play in the browser instead: https://sere.davidtphung.com/OpenRCT2-DANCO/
+            This build is **not signed with an Apple Developer ID and not notarized**. The first time, open it with
+            right-click, Open, or allow it under System Settings, Privacy & Security. Sign-in, cloud saves and live
+            market data work as on the website.
+
+            Play in the browser instead: https://poweredlandtycoon.com/
 
             Educational simulation. Not financial advice. GPL-3.0-or-later.
           files: desktop/release/*.dmg

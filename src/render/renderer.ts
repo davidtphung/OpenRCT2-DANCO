@@ -10,6 +10,8 @@ import { BState, Tile, bdef, dayOf, hash2, region as regionOf, solarFactor, town
 import { TOKEN_PIPS } from '../sim';
 import { FUEL_COLOR, HH, HW, TH, TW, ramp, rgba, screenToWorld, shade, tileToWorld, worldToTile, type Camera } from './iso';
 import { buildingSprite, scenerySprite, WIND_HUB, WIND_TOWERS } from './sprites';
+import { carsNow, type Car } from './traffic';
+import { grainTexture, type Grain } from './textures';
 
 export type OverlayId = 'none' | 'power' | 'heat' | 'pollution' | 'landValue' | 'water' | 'solar' | 'wind';
 
@@ -191,6 +193,16 @@ export class Renderer {
       c.lineTo(wx - HW, wy + HH);
       c.closePath();
     };
+    const patterns: Record<Grain, CanvasPattern | null> = {
+      grass: c.createPattern(grainTexture('grass'), 'repeat'),
+      sand: c.createPattern(grainTexture('sand'), 'repeat'),
+      asphalt: c.createPattern(grainTexture('asphalt'), 'repeat'),
+    };
+    const isRoad = (xx: number, yy: number) => {
+      if (xx < 0 || yy < 0 || xx >= m.w || yy >= m.h) return true;
+      const tt = m.tile[yy * m.w + xx];
+      return tt === Tile.Road || tt === Tile.Bridge || tt === Tile.PrivateRoad;
+    };
     for (let y = 0; y < m.h; y++) {
       for (let x = 0; x < m.w; x++) {
         const i = y * m.w + x;
@@ -200,8 +212,8 @@ export class Renderer {
         const p = pid >= 0 ? state.parcels[pid] : undefined;
         const n = hash2(x, y, 3);
         let color: string;
-        if (t === Tile.Water) color = shade('#4f95d6', 0.94 + n * 0.12);
-        else if (t === Tile.Road || t === Tile.Bridge) color = t === Tile.Bridge ? '#8f8a80' : '#6f7480';
+        if (t === Tile.Water) color = shade('#3f88cf', 0.95 + n * 0.08);
+        else if (t === Tile.Road || t === Tile.Bridge) color = t === Tile.Bridge ? '#8f8a80' : '#5b6068';
         else if (t === Tile.PrivateRoad) color = '#8b8f97';
         else if (t === Tile.Town) color = '#b7c7a0';
         else {
@@ -212,6 +224,91 @@ export class Renderer {
         diamond(wx, wy);
         c.fillStyle = color;
         c.fill();
+        // hide the hairline seams between tiles
+        c.strokeStyle = color;
+        c.lineWidth = 0.8;
+        c.stroke();
+        // water: shimmer, then a sandy bank and a foam line where it meets land
+        if (t === Tile.Water) {
+          const isWater = (xx: number, yy: number) => xx < 0 || yy < 0 || xx >= m.w || yy >= m.h || m.tile[yy * m.w + xx] === Tile.Water || m.tile[yy * m.w + xx] === Tile.Bridge;
+          const top: [number, number] = [wx, wy];
+          const right: [number, number] = [wx + HW, wy + HH];
+          const bottom: [number, number] = [wx, wy + TH];
+          const left: [number, number] = [wx - HW, wy + HH];
+          const cx = wx;
+          const cy = wy + HH;
+          const band = (a: [number, number], b: [number, number], k0: number, k1: number, fill: string) => {
+            c.beginPath();
+            c.moveTo(a[0] + (cx - a[0]) * k0, a[1] + (cy - a[1]) * k0);
+            c.lineTo(b[0] + (cx - b[0]) * k0, b[1] + (cy - b[1]) * k0);
+            c.lineTo(b[0] + (cx - b[0]) * k1, b[1] + (cy - b[1]) * k1);
+            c.lineTo(a[0] + (cx - a[0]) * k1, a[1] + (cy - a[1]) * k1);
+            c.closePath();
+            c.fillStyle = fill;
+            c.fill();
+          };
+          const shore: [[number, number], [number, number], boolean][] = [
+            [top, right, !isWater(x, y - 1)],
+            [right, bottom, !isWater(x + 1, y)],
+            [bottom, left, !isWater(x, y + 1)],
+            [left, top, !isWater(x - 1, y)],
+          ];
+          for (const [a, b, on] of shore) {
+            if (!on) continue;
+            band(a, b, 0, 0.16, '#d9c79a');
+            band(a, b, 0.16, 0.24, 'rgba(255,255,255,0.75)');
+            band(a, b, 0.24, 0.42, 'rgba(120,190,235,0.45)');
+          }
+          c.save();
+          c.globalCompositeOperation = 'overlay';
+          c.globalAlpha = 0.35;
+          const pat = patterns.sand;
+          if (pat) {
+            c.fillStyle = pat;
+            diamond(wx, wy);
+            c.fill();
+          }
+          c.restore();
+        }
+        // seamless surface texture over the base colour
+        if (t !== Tile.Water) {
+          const road = t === Tile.Road || t === Tile.Bridge || t === Tile.PrivateRoad;
+          const dry = biome === 'desert' || p?.type === 'playa' || p?.type === 'mesa' || p?.type === 'ridge' || p?.type === 'basin' || p?.type === 'seam';
+          const pat = patterns[road ? 'asphalt' : dry ? 'sand' : 'grass'];
+          if (pat) {
+            c.save();
+            c.globalCompositeOperation = 'overlay';
+            c.globalAlpha = road ? 0.5 : 0.55;
+            c.fillStyle = pat;
+            diamond(wx, wy);
+            c.fill();
+            c.restore();
+          }
+          // sidewalks along road edges that do not meet another road
+          if (t === Tile.Road) {
+            const top: [number, number] = [wx, wy];
+            const right: [number, number] = [wx + HW, wy + HH];
+            const bottom: [number, number] = [wx, wy + TH];
+            const left: [number, number] = [wx - HW, wy + HH];
+            const cx = wx;
+            const cy = wy + HH;
+            const edge = (a: [number, number], b: [number, number]) => {
+              const k = 0.2;
+              c.beginPath();
+              c.moveTo(a[0], a[1]);
+              c.lineTo(b[0], b[1]);
+              c.lineTo(b[0] + (cx - b[0]) * k, b[1] + (cy - b[1]) * k);
+              c.lineTo(a[0] + (cx - a[0]) * k, a[1] + (cy - a[1]) * k);
+              c.closePath();
+              c.fillStyle = '#cfcac0';
+              c.fill();
+            };
+            if (!isRoad(x, y - 1)) edge(top, right);
+            if (!isRoad(x + 1, y)) edge(right, bottom);
+            if (!isRoad(x, y + 1)) edge(bottom, left);
+            if (!isRoad(x - 1, y)) edge(left, top);
+          }
+        }
         if (t === Tile.Road || t === Tile.Bridge || t === Tile.PrivateRoad) {
           // centre line along the road's direction
           const horiz = y % 8 === 0 && t !== Tile.PrivateRoad;
@@ -476,6 +573,12 @@ export class Renderer {
       if (x < minX || x > maxX || y < minY || y > maxY) continue;
       objs.push({ depth: x + y + 0.8, kind: 200, a: i, b: 0, ref: null });
     }
+    carsNow(state, now, this.cars);
+    for (let i = 0; i < this.cars.length; i++) {
+      const c = this.cars[i]!;
+      if (c.x < minX || c.x > maxX + 1 || c.y < minY || c.y > maxY + 1) continue;
+      objs.push({ depth: Math.floor(c.x) + Math.floor(c.y) + 0.7, kind: 300, a: i, b: 0, ref: null });
+    }
     objs.sort((p, q) => p.depth - q.depth);
 
     const season = Math.cos((2 * Math.PI * ((dayOf(state.tick) % 360) - 195)) / 360);
@@ -484,10 +587,12 @@ export class Renderer {
         this.drawBuilding(state, o.ref!, now);
       } else if (o.kind === 200) {
         this.drawTruck(state, o.a);
+      } else if (o.kind === 300) {
+        this.drawCar(this.cars[o.a]!, state);
       } else {
         const h = hash2(o.a, o.b, 11);
         let kind: string;
-        if (o.kind === Tile.Trees) kind = `tree${Math.floor(h * 3)}`;
+        if (o.kind === Tile.Trees) kind = `tree${Math.floor(h * 4)}`;
         else if (o.kind === Tile.Rocks) kind = 'rock';
         else {
           // The town grows outward from its centre: a tile is built once the town's size passes
@@ -499,7 +604,11 @@ export class Renderer {
           if (rank > size) continue;
           const dense = Math.max(0, size - 1) / 0.6;
           const core = dist < 0.32;
-          kind = core && h > 0.55 - dense * 0.35 ? 'block' : h > 0.86 - dense * 0.25 ? 'shop' : `house${Math.floor(h * 4)}`;
+          const h2 = hash2(o.a, o.b, 41);
+          if (core && dense > 0.3 && dist < 0.12 + dense * 0.12 && h2 > 0.35) kind = `tower${Math.floor(h2 * 4)}`;
+          else if (core && h > 0.55 - dense * 0.35) kind = `block${Math.floor(h2 * 4)}`;
+          else if (h > 0.86 - dense * 0.25) kind = `shop${Math.floor(h2 * 3)}`;
+          else kind = `house${Math.floor(h * 6)}`;
         }
         const sp = scenerySprite(kind, biome);
         const [wx, wy] = tileToWorld(o.a, o.b);
@@ -686,6 +795,51 @@ export class Renderer {
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.fillText(text, x, y + 3);
+  }
+
+  private cars: Car[] = [];
+
+  /** A small car: soft shadow, body, glass roof; headlights at night. */
+  private drawCar(c: Car, state: GameState): void {
+    const ctx = this.ctx;
+    const L = 0.17;
+    const Wd = 0.085;
+    const ax = c.alongX ? L : Wd;
+    const ay = c.alongX ? Wd : L;
+    const quad = (rx: number, ry: number, lift: number) => {
+      const pts = [
+        tileToWorld(c.x - rx, c.y - ry),
+        tileToWorld(c.x + rx, c.y - ry),
+        tileToWorld(c.x + rx, c.y + ry),
+        tileToWorld(c.x - rx, c.y + ry),
+      ];
+      ctx.beginPath();
+      ctx.moveTo(pts[0]![0], pts[0]![1] - lift);
+      for (let k = 1; k < 4; k++) ctx.lineTo(pts[k]![0], pts[k]![1] - lift);
+      ctx.closePath();
+    };
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    quad(ax + 0.03, ay + 0.03, -0.5);
+    ctx.fill();
+    ctx.fillStyle = shade(c.color, 0.72);
+    quad(ax, ay, 0);
+    ctx.fill();
+    ctx.fillStyle = c.color;
+    quad(ax, ay, 2.4);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(40,55,75,0.85)';
+    quad(ax * (c.alongX ? 0.55 : 0.8), ay * (c.alongX ? 0.8 : 0.55), 3.6);
+    ctx.fill();
+    const hr = state.tick % 24;
+    if (hr >= 19 || hr < 6) {
+      const fx = c.alongX ? c.x + c.sign * L : c.x;
+      const fy = c.alongX ? c.y : c.y + c.sign * L;
+      const [hx, hy] = tileToWorld(fx, fy);
+      ctx.fillStyle = 'rgba(255,240,180,0.85)';
+      ctx.beginPath();
+      ctx.arc(hx, hy - 1.5, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   private drawTruck(state: GameState, index: number): void {
