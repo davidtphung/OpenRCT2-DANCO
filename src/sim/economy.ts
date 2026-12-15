@@ -15,6 +15,7 @@ export function emptyLedger(): Ledger {
     energySales: 0,
     leases: 0,
     gpuRent: 0,
+    competition: 0,
     goods: 0,
     quantum: 0,
     trading: 0,
@@ -36,7 +37,7 @@ export function emptyLedger(): Ledger {
 }
 
 export const REVENUE_KEYS: (keyof Ledger)[] = ['energySales', 'leases', 'gpuRent', 'goods', 'quantum', 'trading', 'other'];
-export const EXPENSE_KEYS: (keyof Ledger)[] = ['power', 'fuel', 'materials', 'wages', 'maintenance', 'water', 'carbon', 'taxes', 'interest', 'community', 'research'];
+export const EXPENSE_KEYS: (keyof Ledger)[] = ['power', 'fuel', 'materials', 'wages', 'maintenance', 'water', 'carbon', 'taxes', 'interest', 'community', 'research', 'competition'];
 
 export const ledgerRevenue = (l: Ledger): number => REVENUE_KEYS.reduce((s, k) => s + (l[k] ?? 0), 0);
 export const ledgerExpenses = (l: Ledger): number => EXPENSE_KEYS.reduce((s, k) => s + (l[k] ?? 0), 0);

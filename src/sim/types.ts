@@ -345,6 +345,8 @@ export interface Ledger {
   leases: number;
   /** Rent from the firm's own GPUs. Optional so saves from before GPUs load cleanly. */
   gpuRent?: number;
+  /** Lobbying, covert operations and fines against or from rivals. */
+  competition?: number;
   goods: number;
   quantum: number;
   trading: number;
@@ -747,7 +749,8 @@ export type Command =
   | { t: 'rush'; firm: number; uid: number }
   | { t: 'buyGpus'; firm: number; chip: string; qty: number }
   | { t: 'sellGpus'; firm: number; chip: string; qty: number }
-  | { t: 'gpuContract'; firm: number; chip: string; months: number };
+  | { t: 'gpuContract'; firm: number; chip: string; months: number }
+  | { t: 'rivalOp'; firm: number; target: number; op: 'lobby' | 'poach' | 'cyber' | 'emp' };
 
 export interface CmdResult {
   ok: boolean;

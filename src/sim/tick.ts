@@ -13,6 +13,7 @@ import { stepEventsDaily } from './events';
 import { makeEnv, stepGrid, utilityPlanning } from './grid';
 import { applyIndustry, dailyIndustry, firmDemand, monthlyIndustry } from './industry';
 import { dailyGpus } from './gpus';
+import { stepRivalryDaily } from './rivalry';
 import { marketRoll, stepContractsDaily, stepMarketDaily } from './market';
 import { stepTradeDaily } from './trade';
 import { DAYS_PER_MONTH, DAYS_PER_YEAR, type GameState } from './types';
@@ -50,6 +51,7 @@ export function stepTick(state: GameState): void {
     dailyGpus(state);
     stepContractsDaily(state);
     stepTradeDaily(state);
+    stepRivalryDaily(state);
     stepFootprintDaily(state);
     stepOverlaysDaily(state);
     stepWaterDealsDaily(state);

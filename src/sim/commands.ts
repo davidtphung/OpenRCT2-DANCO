@@ -11,6 +11,7 @@ import { TECH, scenario as scenarioOf } from './data';
 import { derived } from './derived';
 import { doLoan } from './economy';
 import { doBuyGpus, doGpuContract, doSellGpus } from './gpus';
+import { doRivalOp } from './rivalry';
 import { doCloseFuture, doContract, doFuture, doPpa, doTrade } from './market';
 import { doAlliance, doAnswerOffer, doEmbargo, doOffer, doPact } from './trade';
 import type { CmdResult, Command, GameState } from './types';
@@ -122,6 +123,8 @@ function run(state: GameState, cmd: Command): CmdResult {
       return doSellGpus(state, cmd.firm, cmd.chip, cmd.qty);
     case 'gpuContract':
       return doGpuContract(state, cmd.firm, cmd.chip, cmd.months);
+    case 'rivalOp':
+      return doRivalOp(state, cmd.firm, cmd.target, cmd.op);
     case 'tutorial':
       state.tutorialStep = cmd.step;
       return { ok: true, msg: '' };

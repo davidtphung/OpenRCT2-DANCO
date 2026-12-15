@@ -13,6 +13,7 @@ import { PARCEL_SIZE } from './mapgen';
 import { chance } from './rng';
 import { BState, Tile, type Building, type BuildingDef, type CmdResult, type Firm, type GameState, type Parcel, type UndoEntry } from './types';
 import { combineFx, dayOf } from './weather';
+import { permitPenalty } from './rivalry';
 
 const fail = (msg: string): CmdResult => ({ ok: false, msg });
 
@@ -73,7 +74,7 @@ export function permitDaysFor(state: GameState, firm: Firm, def: BuildingDef): n
     const trust = (derived(state)[firm.id]?.fx.nuclearTrust ?? 0) / 100;
     days *= Math.max(0.6, 1.6 - reg.nuclearClimate - trust);
   }
-  days *= combineFx(state).permitMult * levelOf(state).permitDays;
+  days *= combineFx(state).permitMult * levelOf(state).permitDays * permitPenalty(state, firm.id);
   return Math.max(1, Math.round(days));
 }
 

@@ -455,3 +455,12 @@ tr.clickable:hover td { background: var(--accent-soft); }
 .gpu-room-bar i.add { background: repeating-linear-gradient(45deg, var(--good), var(--good) 4px, #3fa39b 4px, #3fa39b 8px); }
 .warn { color: var(--warn); }
 .compute-foot { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+
+/* ---------------------------------------------------------------- compete with rivals */
+.compete { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+.compete h3 { margin: 0 0 4px; }
+.compete-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.compete-op { border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 10px; background: var(--panel); }
+.compete-op p { margin: 4px 0; }
+.compete-op.covert { border-color: rgba(179, 64, 31, 0.35); background: rgba(179, 64, 31, 0.04); }
+.compete-op.locked { opacity: 0.6; }

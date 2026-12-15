@@ -3,6 +3,13 @@
 All notable changes to Powered Land Tycoon. Newest first. Each entry says what
 works, what is reduced or stubbed, and how to run it.
 
+## 2026-12-15: Compute market and competitive moves
+
+- Works: **Compute market** window (X, or Buy chips on an AI compute hall). Own A100, H100, H200, B200 and B300 chips in your AI compute halls and rent them by the GPU-hour: price board ranked by earnings per MW, buy screen (cost, power, arrival date, payback), fleet with 6/12/24-month contracts and used resale, plain-language guide. Chips arrive after a lead time, suppliers cap each order, prices fall yearly as newer chips arrive, and tenants are bought out when you need their space. Real-World Mode starts each chip from the live Vast.ai median. Chief of Staff: Chips brief, "buy 2000 b300s", contract orders; Autopilot fills empty AI hall space with the best chip per MW. Unit and Playwright tests.
+- Works: **competitive moves** in Trade, per rival, unlocked by victory points: lobby against permits and poach tenants (2 VP), cyber intrusion (4 VP), EMP strike (5 VP). Covert moves can be stopped by the target's defenses and may be traced: fines, opinion and reputation loss, slower permits, embargoes and a revenge cyberattack. Unit and Playwright tests.
+- Works: private play dashboard at `#admin` (admins only) and opt-in play stats; exported videos show compute, chips, factory output, local GDP and jobs, with the NLT143 RESEARCH credit.
+- Backend (built, not yet deployed): B300 added to the live GPU board.
+
 ## 2026-12-15: All rights reserved
 
 - Relicensed from GPL-3.0-or-later to proprietary: Copyright (c) 2026 David T

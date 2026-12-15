@@ -6,6 +6,10 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import codex from '@data/codex.json';
 import {
   BAL,
+  permitPenalty,
+  RIVAL_OPS,
+  rivalOpBlocked,
+  type RivalOp,
   COMMODITIES,
   COMMODITY,
   EVENT,
@@ -355,6 +359,7 @@ const LEDGER_LABEL: Record<keyof Ledger, string> = {
   energySales: 'Energy sales',
   leases: 'Compute leases',
   gpuRent: 'GPU rental',
+  competition: 'Competitive moves and fines',
   goods: 'Goods sold',
   quantum: 'Quantum contracts',
   trading: 'Trading and deals',
@@ -471,6 +476,72 @@ function FinanceWin(props: WP) {
         </div>
       )}
     </Win>
+  );
+}
+
+/** Competitive moves against one rival, unlocked by victory points. Covert moves ask twice. */
+function Compete(props: { game: Game; target: number; onReply: (msg: string) => void }) {
+  const { game, target } = props;
+  const s = game.state;
+  const me = s.firms[0]!;
+  const them = s.firms[target]!;
+  const [confirm, setConfirm] = useState<RivalOp | null>(null);
+  const penalty = permitPenalty(s, 0);
+  return (
+    <div class="compete" data-testid="compete">
+      <h3>Compete with {them.name}</h3>
+      <p class="dim">
+        Moves unlock as you earn victory points (you have {me.vp.total}). Legal moves cost money and their goodwill. Covert moves are crimes: defenses can stop them, and if you are traced you pay a heavy fine, lose the public, face slower permits and an embargo, and they strike back.
+      </p>
+      <div class="compete-grid">
+        {RIVAL_OPS.map((o) => {
+          const why = rivalOpBlocked(s, 0, target, o.id);
+          const locked = me.vp.total < o.vp;
+          return (
+            <div key={o.id} class={`compete-op ${o.covert ? 'covert' : ''} ${locked ? 'locked' : ''}`}>
+              <div class="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+                <b>{o.name}</b>
+                <span class="tag">{locked ? `🔒 ${o.vp} VP` : o.covert ? 'covert' : 'legal'}</span>
+              </div>
+              <p class="dim small">{o.blurb}</p>
+              <div class="dim small">
+                Costs {money(o.cost)}
+                {o.covert && ` · ${pct(o.detect)} chance of being traced: ${money(o.fine)} fine`}
+              </div>
+              {confirm === o.id ? (
+                <div class="row" style={{ marginTop: '4px' }}>
+                  <button
+                    class="btn small danger"
+                    onClick={() => {
+                      setConfirm(null);
+                      props.onReply(game.exec({ t: 'rivalOp', firm: 0, target, op: o.id }).msg);
+                    }}
+                    data-testid={`op-confirm-${o.id}`}
+                  >
+                    Yes, do it
+                  </button>
+                  <button class="btn small" onClick={() => setConfirm(null)}>
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  class={`btn small ${o.covert ? 'danger' : ''}`}
+                  style={{ marginTop: '4px' }}
+                  disabled={!!why}
+                  title={why ?? ''}
+                  onClick={() => (o.covert ? setConfirm(o.id) : props.onReply(game.exec({ t: 'rivalOp', firm: 0, target, op: o.id }).msg))}
+                  data-testid={`op-${o.id}`}
+                >
+                  {why && !locked ? why : o.name}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {penalty > 1 && <p class="warn small">Your permits currently take {Math.round((penalty - 1) * 100)}% longer (rival lobbying or regulators watching you).</p>}
+    </div>
   );
 }
 
@@ -923,6 +994,7 @@ function TradeWin(props: WP) {
             Rivals value what they need above market price and what they have spare below it, and friends give better terms. A near miss comes back as a counter-offer above. An <Term id="embargo" onLearn={props.onLearn} /> stops all trade both ways; an{' '}
             <Term id="alliance" onLearn={props.onLearn} /> improves terms and stops you bidding against each other for land.
           </p>
+          <Compete game={game} target={to} onReply={setReply} />
         </div>
       )}
     </Win>

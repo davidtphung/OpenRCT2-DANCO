@@ -153,5 +153,10 @@ test('Compute market: chip prices, the buy screen and the Chief of Staff chips b
   await page.getByTestId('ask-input').fill('buy 2000 b300s');
   await page.getByTestId('ask-send').click();
   await expect(page.getByTestId('ask-orders').first()).toContainText('Buy 2,000 B300s');
+  // Competitive moves against rivals are listed in Trade, locked until you earn victory points.
+  await page.getByTestId('win-trade').click();
+  await expect(page.getByTestId('compete')).toContainText('EMP strike');
+  await expect(page.getByTestId('op-lobby')).toBeDisabled();
+  await expect(page.getByTestId('op-emp')).toBeDisabled();
   expect(errors).toEqual([]);
 });
