@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Service worker: makes the game installable and playable offline.
-// - The page itself is fetched from the network first (so updates arrive), falling back to cache.
+// - The page itself is fetched from the network first, revalidated (so updates arrive), falling back to cache.
 // - Hashed assets are served from cache once fetched.
 // - /api/ requests are never cached here: the game already falls back to seed data when offline.
-const CACHE = 'powered-land-v2';
+const CACHE = 'powered-land-v3';
 const SHELL = ['./', './index.html', './favicon.svg', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -32,7 +32,9 @@ self.addEventListener('fetch', (event) => {
   const isPage = req.mode === 'navigate' || url.pathname.endsWith('/index.html');
   if (isPage) {
     event.respondWith(
-      fetch(req)
+      // Always revalidate the page with the server (bypassing the browser's 10-minute HTTP cache),
+      // so a new release reaches players on their next visit.
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put('./index.html', copy));

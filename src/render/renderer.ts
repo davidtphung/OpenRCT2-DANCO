@@ -275,8 +275,8 @@ export class Renderer {
     this.clampCamera();
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const sky = ctx.createLinearGradient(0, 0, 0, this.height);
-    sky.addColorStop(0, '#1d2f3d');
-    sky.addColorStop(1, '#27404f');
+    sky.addColorStop(0, '#cfe2f2');
+    sky.addColorStop(1, '#eef2f6');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, this.width, this.height);
 

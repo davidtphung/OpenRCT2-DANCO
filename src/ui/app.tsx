@@ -73,7 +73,8 @@ export function App() {
     void (async () => {
       const viaLink = await auth.completeMagicLink(location.href).catch(() => null);
       const u = viaLink ?? (await auth.currentUser().catch(() => null));
-      if (u) await enter(u);
+      // Guest play has been removed: an old guest session goes back to the email sign-in.
+      if (u && !u.isGuest) await enter(u);
       else setPhase('login');
     })();
   }, []);

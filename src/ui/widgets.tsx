@@ -139,6 +139,13 @@ function useCanvas(draw: (ctx: CanvasRenderingContext2D, w: number, h: number) =
   return ref;
 }
 
+/** Chart colours from the UI theme (CSS custom properties), so charts follow light or dark. */
+function themeColors(): { muted: string; grid: string; ink: string; ink2: string } {
+  const cs = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  const v = (n: string, d: string) => cs?.getPropertyValue(n).trim() || d;
+  return { muted: v('--ink-3', '#63676a'), grid: v('--line', '#ececed'), ink: v('--ink', '#03080a'), ink2: v('--ink-2', '#45494b') };
+}
+
 export function LineChart(props: { series: { data: number[]; color: string; label: string }[]; height?: number; fmt?: (v: number) => string; zero?: boolean }) {
   const h = props.height ?? 130;
   const key = props.series.map((s) => `${s.data.length}:${s.data[s.data.length - 1] ?? 0}`).join('|');
@@ -146,7 +153,7 @@ export function LineChart(props: { series: { data: number[]; color: string; labe
     (ctx, w) => {
       const all = props.series.flatMap((s) => s.data);
       if (all.length < 2) {
-        ctx.fillStyle = '#8aa3b0';
+        ctx.fillStyle = themeColors().muted;
         ctx.font = '12px system-ui';
         ctx.fillText('Not enough history yet.', 10, 22);
         return;
@@ -156,8 +163,8 @@ export function LineChart(props: { series: { data: number[]; color: string; labe
       if (props.zero) lo = Math.min(0, lo);
       if (hi - lo < 1e-9) hi = lo + 1;
       const pad = 34;
-      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-      ctx.fillStyle = '#8aa3b0';
+      ctx.strokeStyle = themeColors().grid;
+      ctx.fillStyle = themeColors().muted;
       ctx.font = '10px system-ui';
       for (let i = 0; i <= 3; i++) {
         const y = 8 + ((h - 24) * i) / 3;
@@ -223,7 +230,7 @@ export function DispatchChart(props: { state: GameState; height?: number }) {
     (ctx, w) => {
       const n = g.hDemand.length;
       if (n < 2) {
-        ctx.fillStyle = '#8aa3b0';
+        ctx.fillStyle = themeColors().muted;
         ctx.font = '12px system-ui';
         ctx.fillText('Unpause the game to start dispatching the grid.', 10, 22);
         return;
@@ -260,7 +267,7 @@ export function DispatchChart(props: { state: GameState; height?: number }) {
         for (let i = 0; i < n; i++) base[i] = topLine[i]!;
       });
       // demand
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = themeColors().ink;
       ctx.lineWidth = 2;
       ctx.beginPath();
       g.hDemand.forEach((v, i) => (i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v))));
@@ -275,7 +282,7 @@ export function DispatchChart(props: { state: GameState; height?: number }) {
         }
       });
       // price (dashed, right axis)
-      ctx.strokeStyle = '#ff6fae';
+      ctx.strokeStyle = '#c2185b';
       ctx.setLineDash([4, 3]);
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -286,14 +293,14 @@ export function DispatchChart(props: { state: GameState; height?: number }) {
       });
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = '#b7c9d3';
+      ctx.fillStyle = themeColors().ink2;
       ctx.font = '10px system-ui';
       ctx.fillText(`${Math.round(maxMW)} MW`, 2, top + 8);
       ctx.fillText('0', 2, bottom);
-      ctx.fillStyle = '#ff9cc7';
+      ctx.fillStyle = '#c2185b';
       ctx.fillText(`$${Math.round(maxP)}`, w - padR + 4, top + 8);
       ctx.fillText('$/MWh', w - padR + 4, bottom);
-      ctx.fillStyle = '#8aa3b0';
+      ctx.fillStyle = themeColors().muted;
       ctx.fillText('72 hours ago', padL, h - 4);
       ctx.fillText('now', w - padR - 18, h - 4);
     },
@@ -312,11 +319,11 @@ export function DispatchChart(props: { state: GameState; height?: number }) {
           </span>
         ))}
         <span>
-          <i style={{ background: '#fff' }} />
+          <i style={{ background: 'var(--ink)' }} />
           Demand
         </span>
         <span>
-          <i style={{ background: '#ff6fae' }} />
+          <i style={{ background: '#c2185b' }} />
           Price (dashed)
         </span>
         <span>

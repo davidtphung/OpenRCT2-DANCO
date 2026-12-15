@@ -123,17 +123,6 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
           </p>
         )}
         <hr style={{ borderColor: 'var(--line)', margin: '14px 0' }} />
-        <div class="row">
-          <button
-            class="btn"
-            onClick={async () => {
-              props.onSignedIn(await auth.signInAsGuest());
-            }}
-          >
-            Play as guest
-          </button>
-          <span class="dim">Guest saves stay in this browser and never sync.</span>
-        </div>
         <p class="dim" style={{ marginTop: '12px' }}>
           {env.authMode === 'dev' ? 'Demo mode: sign-in and cloud sync are simulated in this browser. ' : ''}
           {DISCLAIMER}

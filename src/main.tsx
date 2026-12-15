@@ -3,6 +3,7 @@
 
 import { render } from 'preact';
 import { App } from './ui/app';
+import '@fontsource-variable/plus-jakarta-sans';
 import './ui/styles.css';
 import { preloadRenderedSprites } from './render/sprites';
 import { autoStartMusic } from './game/audio';
@@ -20,8 +21,18 @@ autoStartMusic();
 // (not in dev, where it would cache stale modules, and not inside the desktop app).
 if (import.meta.env.PROD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => {
+    // When a new release's worker takes over a page that an older one was serving, reload once
+    // so the player runs the new version straight away.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloaded) {
+        reloaded = true;
+        location.reload();
+      }
+    });
     navigator.serviceWorker
-      .register('./sw.js')
+      .register('./sw.js', { updateViaCache: 'none' })
       .then(() => navigator.serviceWorker.ready)
       .then((reg) => {
         // The first visit loaded its files before the worker existed: hand it the list so the
