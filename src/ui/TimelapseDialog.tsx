@@ -2,15 +2,16 @@
 // Rec button + "Make timelapse video" dialog. See timelapse.ts for capture and beat-synced rendering.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import type { RefObject } from 'preact';
 import { TRACKS, currentTrackIndex, isMusicOn, isMuted, trackLength } from '../game/audio';
-import { CLIP_LENGTHS, TimelapseRecorder, planCuts, renderTimelapse, shareOrDownload, videoType } from './timelapse';
+import { CLIP_LENGTHS, TimelapseRecorder, planCuts, renderTimelapse, shareOrDownload, videoType, type FrameStats } from './timelapse';
 
 const recorder = new TimelapseRecorder();
 
 const fmtLen = (s: number) => (s < 60 ? `${s} seconds` : s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} minutes` : `${s / 60} minute${s === 60 ? '' : 's'}`);
 
-export function TimelapseControls(props: { canvas: RefObject<HTMLCanvasElement | null>; tick: number; date: string; caption: string; title: string }) {
+export function TimelapseControls(props: { canvas: RefObject<HTMLCanvasElement | null>; tick: number; date: string; caption: string; title: string; stats?: FrameStats }) {
   const [, force] = useState(0);
   const [dialog, setDialog] = useState(false);
   useEffect(() => {
@@ -20,12 +21,12 @@ export function TimelapseControls(props: { canvas: RefObject<HTMLCanvasElement |
     };
   }, []);
   useEffect(() => {
-    recorder.onTick(props.canvas.current, props.tick, props.date, props.caption);
+    recorder.onTick(props.canvas.current, props.tick, props.date, props.caption, props.stats);
   });
   // Keep recording while paused: a frame a second of whatever is on screen.
   useEffect(() => {
     if (!recorder.recording) return;
-    const id = window.setInterval(() => recorder.onTick(props.canvas.current, props.tick, props.date, props.caption), 1000);
+    const id = window.setInterval(() => recorder.onTick(props.canvas.current, props.tick, props.date, props.caption, props.stats), 1000);
     return () => window.clearInterval(id);
   }, [recorder.recording, props.tick]);
 
@@ -56,7 +57,7 @@ export function TimelapseControls(props: { canvas: RefObject<HTMLCanvasElement |
           🎬
         </button>
       )}
-      {dialog && <TimelapseDialog title={props.title} onClose={() => setDialog(false)} />}
+      {dialog && createPortal(<TimelapseDialog title={props.title} onClose={() => setDialog(false)} />, document.body)}
     </>
   );
 }
@@ -89,7 +90,7 @@ function TimelapseDialog(props: { title: string; onClose: () => void }) {
         subtitle: span,
         portrait: recorder.portrait,
         monitor: !isMuted(),
-        preview: preview.current,
+        preview: () => preview.current,
         onProgress: setProgress,
         signal: abort.current.signal,
       });
@@ -102,7 +103,7 @@ function TimelapseDialog(props: { title: string; onClose: () => void }) {
   };
 
   return (
-    <div class="modal-back" role="dialog" aria-modal="true" aria-label="Make a timelapse video" data-testid="timelapse">
+    <div class="modal-back portal" role="dialog" aria-modal="true" aria-label="Make a timelapse video" data-testid="timelapse">
       <div class="card timelapse">
         <h3>Timelapse video</h3>
         <p class="muted" style={{ margin: '4px 0 10px' }}>

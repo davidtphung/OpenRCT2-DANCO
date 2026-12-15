@@ -130,3 +130,29 @@ describe('the city competes for land', () => {
     expect(s.events.length + s.log.length).toBeGreaterThan(0);
   });
 });
+
+describe('cyber defense and hardening', () => {
+  it('a security operations center and research cut cyberattack harm', async () => {
+    const { combineFx, cyberShield } = await import('../../src/sim');
+    const s = start();
+    own(s);
+    place(s, 'substation');
+    place(s, 'soc');
+    finish(s);
+    expect(cyberShield(s, 0)).toBeCloseTo(0.6);
+    s.firms[0]!.techs.push('cyber-defense');
+    expect(cyberShield(s, 0)).toBeCloseTo(0.85);
+    s.events.push({ id: 'grid-cyberattack', untilDay: 9999, firm: -1 });
+    const fx = combineFx(s);
+    expect(fx.cyber[0]!).toBeGreaterThan(0.9);
+    expect(fx.cyber[1]!).toBeCloseTo(0.55);
+  });
+
+  it('EMP shielding protects electronics from solar storms and pulses', async () => {
+    const { hazardShield } = await import('../../src/sim');
+    const s = start();
+    expect(hazardShield(s, 0)).toBe(0);
+    s.firms[0]!.techs.push('emp-shielding');
+    expect(hazardShield(s, 0)).toBeCloseTo(0.6);
+  });
+});

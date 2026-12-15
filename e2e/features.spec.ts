@@ -14,8 +14,8 @@ async function signIn(page: Page, email = 'features@example.com'): Promise<void>
   await expect(page.getByTestId('menu-new')).toBeVisible();
 }
 
-test('Begin here walkthrough: first option for newcomers, Do it for me reaches tenants', async ({ page }) => {
-  test.setTimeout(120_000);
+test('Begin here walkthrough: first option for newcomers, Show me and Watch it play reach tenants', async ({ page }) => {
+  test.setTimeout(200_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await signIn(page, 'newcomer@example.com');
@@ -29,14 +29,16 @@ test('Begin here walkthrough: first option for newcomers, Do it for me reaches t
   await expect(coach).toBeVisible();
   await expect(coach).toContainText('Welcome');
   await page.getByTestId('coach-next').click();
-  // Every step can be done for the player; later steps may finish on their own as time passes.
+  // "Show me" plays the step's tour: opens the Land office and explains allotment and price.
   await expect(coach).toContainText('step 2 of');
-  for (let i = 0; i < 12; i++) {
-    if (await page.getByTestId('coach-keep').isVisible()) break;
-    await page.getByTestId('coach-do').click();
-    await page.waitForTimeout(400);
-  }
-  await expect(page.getByTestId('coach-keep')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('coach-show').click();
+  await expect(page.getByTestId('coach-say')).toContainText('Land office', { timeout: 5000 });
+  await expect(page.locator('[data-win=land]')).toBeVisible();
+  await expect(page.getByTestId('coach-say')).toContainText('allotment', { timeout: 8000 });
+  // "Watch it play": the Chief of Staff plays the whole tutorial live.
+  await expect(page.getByTestId('coach-watch')).toBeEnabled({ timeout: 15000 });
+  await page.getByTestId('coach-watch').click();
+  await expect(page.getByTestId('coach-keep')).toBeVisible({ timeout: 150_000 });
   await page.getByTestId('coach-keep').click();
   await expect(coach).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -113,7 +115,8 @@ test('Autopilot: the Chief of Staff runs the company as time passes', async ({ p
   await page.getByRole('radio', { name: 'Fixed Scenario Mode' }).click();
   await page.getByTestId('start-game').click();
   await expect(page.locator('canvas.map')).toBeVisible();
-  await page.getByTestId('autopilot-toggle').check();
+  await page.getByTestId('autopilot-toggle').click();
+  await expect(page.getByTestId('autopilot-toggle')).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('speed-3').click();
   await expect(page.getByTestId('autopilot-log')).toContainText('parcel', { timeout: 30_000 });
   await expect(page.getByTestId('autopilot-log')).toContainText('Substation', { timeout: 40_000 });

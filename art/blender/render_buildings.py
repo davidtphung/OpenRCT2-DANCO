@@ -668,6 +668,30 @@ def m_busdepot(w, h, M):
         box(u - 0.03, 1.6, u + 0.03, 1.66, 1, 9, M['steel'], bevel=0)
 
 
+def m_soc(w, h, M):
+    # Security operations center: a dark, windowless block with a glass entry, rooftop antennas and a dish.
+    pad(w, h, M['concrete'])
+    box(0.2, 0.2, 1.8, 1.6, 1, 14, M['darksteel'])
+    trim_band(0.2, 0.2, 1.8, 1.6, 11, M, 2)
+    box(0.7, 0.16, 1.3, 0.22, 1, 7, M['glass'], bevel=0)
+    for u in (0.45, 0.65):
+        box(u - 0.02, 1.2, u + 0.02, 1.24, 14, 24, M['steel'], bevel=0)
+    cyl(1.4, 1.0, 0.2, 14, 15, M['white'])
+    sphere(1.4, 1.0, 16, 0.18, M['white'], squash=0.4)
+    box(0.3, 1.75, 1.7, 1.85, 1, 4, M['steel'], bevel=0)
+
+
+def m_hardening(w, h, M):
+    # Grid hardening yard: spare transformers on plinths behind a fence, with surge arresters.
+    pad(w, h, M['gravel'])
+    for u in (0.4, 1.0, 1.6):
+        box(u - 0.2, 0.25, u + 0.2, 0.75, 1, 8, M['darksteel'])
+        for k in range(3):
+            cyl(u - 0.12 + k * 0.12, 0.35, 0.035, 8, 12, M['white'], verts=12)
+    box(0.05, 0.05, 1.95, 0.08, 0, 4, M['steel'], bevel=0)
+    box(0.05, 0.92, 1.95, 0.95, 0, 4, M['steel'], bevel=0)
+
+
 MODELS = {k[2:]: v for k, v in list(globals().items()) if k.startswith('m_') and callable(v)}
 
 

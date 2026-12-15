@@ -472,6 +472,11 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
           <span class="k">Market data</span>
           <span class="v">
             <span class={`tag ${overall}`} data-testid="market-badge">{s.cfg.baseline.mode === 'fixed' ? 'FIXED SCENARIO' : overall === 'OFFLINE' ? 'OFFLINE (simulated)' : overall}</span>
+            {s.cfg.baseline.mode === 'real' && s.cfg.baseline.liveWholesale !== undefined && (
+              <span class="live-now" title={`${s.cfg.baseline.provenance.wholesale?.source ?? ''}, as of ${s.cfg.baseline.provenance.wholesale?.asOf ?? ''}`}>
+                {' '}${s.cfg.baseline.liveWholesale.toFixed(0)} real · {Math.max(0, Math.round((Date.now() - Date.parse(s.cfg.baseline.fetchedAt)) / 60000))}m ago
+              </span>
+            )}
           </span>
         </button>
         <div class="chip sec winrow" style={{ flexDirection: 'row', gap: '4px', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%' }} role="group" aria-label="Windows">
@@ -497,6 +502,22 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
             date={dateLabel(s.tick)}
             caption={`${s.firms[0]!.name} · ${money(firm.cash)} · ${firm.live.loadMW.toFixed(0)} MW load · ${townLabel(townSize(s))}`}
             title={s.firms[0]!.name}
+            stats={{
+              cash: firm.cash,
+              price: s.grid.price,
+              fuel: FUEL_LABEL[s.grid.marginalFuel] ?? s.grid.marginalFuel,
+              loadMW: firm.live.loadMW,
+              genMW: firm.live.genMW,
+              town: townLabel(townSize(s)),
+              townPct: Math.round(townSize(s) * 100),
+              vp: firm.vp.total,
+              vpTarget: scen.vpTarget,
+              opinion: firm.opinion,
+              footprint: s.footprint.value,
+              gas: s.market.prices['gas'] ?? 0,
+              gpu: s.market.prices['gpu'] ?? 0,
+              data: s.cfg.baseline.mode === 'fixed' ? 'FIXED' : (s.cfg.baseline.provenance.overall?.badge ?? 'OFFLINE'),
+            }}
           />
           <button
             class={`btn small ${isMuted() ? 'muted-on' : ''}`}

@@ -13,7 +13,7 @@ import { assetsText, bestBets, chiefAnswer, chiefBriefing, contractsText, findBu
 import type { Game } from '../game/controller';
 import { FAQ, faqAnswer } from '../advisor/rules';
 import { gameSummary } from '../advisor/summary';
-import { advisorAvailable, askAdvisorApi } from '../market/advisorClient';
+import { advisorAvailable, advisorModelList, askAdvisorApi, modelName } from '../market/advisorClient';
 import { BUILDINGS, type GameState } from '../sim';
 
 interface Turn {
@@ -227,27 +227,45 @@ export function AskAdvisor(props: { state: GameState; game: Game; onOpen: (id: s
         </button>
       </form>
       <div class={`autopilot ${pilot ? 'on' : ''}`} data-testid="autopilot">
-        <label class="row" style={{ gap: '6px' }}>
-          <input
-            type="checkbox"
-            checked={pilot}
-            onChange={(e) => {
-              pilotOn = (e.target as HTMLInputElement).checked;
-              setPilot(pilotOn);
-              window.dispatchEvent(new Event('plt-track'));
-              lastTurn.current = -1;
-              if (pilotOn && props.game.speed === 0) props.game.setSpeed(2);
-              try {
-                localStorage.setItem('plt.autopilot', pilotOn ? '1' : '0');
-              } catch {
-                // not remembered
-              }
-            }}
-            data-testid="autopilot-toggle"
-          />
-          <b>Autopilot</b>
-          <span class="dim">{pilot ? (ai ? 'AI Chief of Staff is running the company' : 'running the company with the built-in strategy') : 'let your Chief of Staff run the company'}</span>
-        </label>
+        <div class="cos-modes" role="radiogroup" aria-label="Chief of Staff mode">
+          {(['advisor', 'autopilot'] as const).map((m) => {
+            const on = (m === 'autopilot') === pilot;
+            return (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                class={`cos-mode ${on ? 'on' : ''}`}
+                data-testid={m === 'autopilot' ? 'autopilot-toggle' : 'advisor-mode'}
+                onClick={() => {
+                  pilotOn = m === 'autopilot';
+                  setPilot(pilotOn);
+                  lastTurn.current = -1;
+                  if (pilotOn && props.game.speed === 0) props.game.setSpeed(2);
+                  window.dispatchEvent(new Event('plt-track'));
+                  try {
+                    localStorage.setItem('plt.autopilot', pilotOn ? '1' : '0');
+                  } catch {
+                    // not remembered
+                  }
+                }}
+              >
+                <b>{m === 'advisor' ? 'Advisor' : 'Autopilot'}</b>
+                <span>{m === 'advisor' ? 'answers and proposes; you decide' : 'plays the game live for you'}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div class="dim" style={{ fontSize: '0.8em', marginTop: '4px' }}>
+          {pilot ? (ai ? 'The AI Chief of Staff is running the company.' : 'Running the company with the built-in strategy.') : ai ? 'AI answers are on. Ask anything, or give an order.' : 'Built-in answers; the AI switches on when it is connected.'}
+          {ai && advisorModelList.length > 0 && (
+            <div data-testid="ai-model">
+              AI model: <b>{modelName(advisorModelList[0]!)}</b>
+              {advisorModelList.length > 1 ? `, then ${advisorModelList.slice(1).map(modelName).join(', ')} if busy` : ''}. Free models only.
+            </div>
+          )}
+        </div>
         {pilot && (
           <ul class="autolog" data-testid="autopilot-log">
             {log.length === 0 && <li class="dim">Acts once a game week while the clock runs.</li>}
@@ -333,7 +351,7 @@ export function AskAdvisor(props: { state: GameState; game: Game; onOpen: (id: s
               <span class="tag DELAYED">AI</span>
               <Lines text={t.ai} />
               <div class="dim" style={{ fontSize: '0.8em' }}>
-                AI answers can be wrong; NUMBERS answers and the game's windows are exact.{t.model ? ` (${t.model.replace(/:free$/, '')})` : ''}
+                {t.model ? <>Answered by <b>{modelName(t.model)}</b> via OpenRouter. </> : ''}AI answers can be wrong; NUMBERS answers and the game's windows are exact.
               </div>
             </div>
           )}

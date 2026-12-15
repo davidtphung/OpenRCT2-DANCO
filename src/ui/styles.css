@@ -402,3 +402,19 @@ button.chip:hover { border-color: var(--accent); }
 
 .track .len { color: var(--ink-3); font-size: 0.86em; font-weight: 500; margin-left: auto; padding-left: 8px; }
 .track .grow { flex: 1 1 auto; min-width: 0; }
+
+.live-now { font-size: 0.78em; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+
+.coach-say { margin: 4px 0 8px; padding: 7px 9px; border-radius: 10px; background: var(--accent-soft); border: 1px solid #c4cff3; font-size: 0.92em; line-height: 1.4; }
+
+/* Chief of Staff mode switch */
+.cos-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.cos-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line); background: #fff; font: inherit; cursor: pointer; }
+.cos-mode span { font-size: 0.74em; color: var(--ink-3); }
+.cos-mode.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.cos-mode.on b { color: var(--accent); }
+
+/* Dialogs rendered at the page root: always the full screen, scrolling if taller than it. */
+.modal-back.portal { position: fixed; z-index: 60; align-items: start; }
+.modal-back.portal > .card { margin: auto 0; max-height: calc(100dvh - 32px); overflow: auto; }
+.tl-preview { max-height: 46vh; object-fit: contain; }

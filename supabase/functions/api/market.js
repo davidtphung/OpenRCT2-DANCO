@@ -5277,6 +5277,7 @@ MARKET ROLL AND EVENTS
 - Events (heat waves, storms, outages, protests, price shocks) change demand, output, prices or damage sites. In Real-World Mode, live weather alerts can start the game with an event in effect.
 
 TOWN, OPINION AND FOOTPRINT
+- Security and resilience: Security operations center (Grid tools) cuts cyberattack harm 60%; Zero-trust OT security research cuts another 25%. Grid hardening yard cuts solar-storm and EMP damage 35% (other disasters 15%); EMP and geomagnetic hardening research cuts 60%. Events include cyberattacks on one firm or the whole grid, geomagnetic storms, a rare electromagnetic pulse, hurricanes, floods, wildfires, tornadoes, hail (worst for solar) and earthquakes; damaged sites can be rush-repaired.
 - Town services (Town tools): Fire station, Hospital, Water treatment plant, School, Community center and library, Electric bus depot. Each raises public opinion and speeds town growth; fire stations cut storm/fire/flood damage to your sites by about 30%, water treatment cuts pollution complaints by a quarter, schools speed research a little. All six give a bonus.
 - Public opinion of your firm comes from jobs you provide, community projects and parks, town services you run, your clean share, pollution and noise near town, blackouts blamed on industry, unease about reactors, and your share of a high footprint.
 - The town starts as a village and grows with reliable power, jobs and goodwill; its electricity demand grows with it.
@@ -5311,6 +5312,15 @@ var AdvisorError = class extends Error {
 function codexDigest() {
   const list = Array.isArray(codex_default) ? codex_default : [];
   return list.filter((e) => e.title && e.summary).map((e) => `- ${e.title}: ${e.summary}`).join("\n");
+}
+async function advisorModels(env, fetchFn, now) {
+  const preferred = env["OPENROUTER_MODEL"]?.trim();
+  if (preferred) return [preferred];
+  try {
+    return (await freeModels(fetchFn, now)).slice(0, 4);
+  } catch {
+    return [];
+  }
 }
 async function freeModels(fetchFn, now) {
   if (modelCache && now - modelCache.at < OPENROUTER.modelTtlMs) return modelCache.ids;
@@ -5363,6 +5373,7 @@ ${context}
   const candidates = preferred ? [preferred] : (await freeModels(fetchFn, now)).slice(0, 4);
   if (!candidates.length) throw new AdvisorError(503, "No free model is available right now.");
   let last = "no answer";
+  const tried = [];
   for (const model of candidates) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 25e3);
@@ -5387,19 +5398,32 @@ ${context}
         })
       });
       if (!res.ok) {
+        const detail = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160);
+        tried.push(`${model}: HTTP ${res.status} ${detail}`);
         last = `HTTP ${res.status}`;
         continue;
       }
-      const body = await res.json();
+      const text = await res.text();
+      let body;
+      try {
+        body = JSON.parse(text.replace(/^(\s*:[^\n]*\n)+/, "").trim());
+      } catch {
+        tried.push(`${model}: unreadable reply (${text.slice(0, 80).replace(/\s+/g, " ")})`);
+        last = "unreadable reply";
+        continue;
+      }
       const answer = body.choices?.[0]?.message?.content?.trim();
       if (answer) return { answer: answer.slice(0, 3200), model };
+      tried.push(`${model}: ${body.error?.message?.slice(0, 160) ?? "empty answer"}`);
       last = "empty answer";
     } catch (err) {
       last = err instanceof Error && err.name === "AbortError" ? "timeout" : "network error";
+      tried.push(`${model}: ${last}${err instanceof Error && err.name !== "AbortError" ? ` (${err.name}: ${err.message.slice(0, 120)})` : ""}`);
     } finally {
       clearTimeout(timer);
     }
   }
+  console.error("[advisor] no answer", JSON.stringify(tried));
   throw new AdvisorError(502, `The AI advisor is busy (${last}). Try again in a moment.`);
 }
 
@@ -6949,8 +6973,11 @@ async function route(name, url, ctx, env = {}) {
       return snapshot(ctx, ctx.seed(), regionParam(ctx.seed(), url));
     case "ratecard":
       return ratecard(ctx, regionParam(ctx.seed(), url));
-    case "advisor":
-      return json(200, { configured: !!env["OPENROUTER_API_KEY"]?.trim() }, NO_STORE);
+    case "advisor": {
+      const configured = !!env["OPENROUTER_API_KEY"]?.trim();
+      const models = configured ? await advisorModels(env, (i, init) => globalThis.fetch(i, init), Date.now()) : [];
+      return json(200, { configured, models, freeOnly: !env["OPENROUTER_MODEL"]?.trim() }, NO_STORE);
+    }
     case "gpus": {
       const board = await getGpuBoard((input, init) => globalThis.fetch(input, init), ctx.now);
       return json(200, board, cacheControl(1200, !board.isLive), ctx.redact);

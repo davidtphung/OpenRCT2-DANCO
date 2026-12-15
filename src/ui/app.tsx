@@ -109,7 +109,7 @@ export function App() {
   }, [phase]);
 
   // Real-World games keep their market data fresh: retry soon if the first fetch was slow (cold
-  // backend), then refresh every 10 minutes, so the badge upgrades from DELAYED to LIVE by itself.
+  // backend), then refresh every 5 minutes, so prices and the badge follow the real market.
   useEffect(() => {
     if (phase !== 'game') return;
     let stop = false;
@@ -123,7 +123,7 @@ export function App() {
       const badge = gameRef.current?.state.cfg.baseline.provenance.overall?.badge;
       if (badge !== 'LIVE') void tick();
     }, 20_000);
-    const every = window.setInterval(() => void tick(), 10 * 60_000);
+    const every = window.setInterval(() => void tick(), 5 * 60_000);
     return () => {
       stop = true;
       window.clearTimeout(first);

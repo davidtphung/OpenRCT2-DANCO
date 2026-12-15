@@ -11,10 +11,29 @@ export const CLIP_LENGTHS = [30, 60, 90, 120, 180, 240] as const;
 const MAX_FRAMES = 600;
 const MIN_WALL_MS = 120;
 
+/** The numbers shown on the video's status strip and charts, captured with each frame. */
+export interface FrameStats {
+  cash: number;
+  price: number;
+  fuel: string;
+  loadMW: number;
+  genMW: number;
+  town: string;
+  townPct: number;
+  vp: number;
+  vpTarget: number;
+  opinion: number;
+  footprint: number;
+  gas: number;
+  gpu: number;
+  data: string;
+}
+
 export interface TimelapseFrame {
   blob: Blob;
   date: string;
   caption: string;
+  stats?: FrameStats;
 }
 
 export class TimelapseRecorder {
@@ -44,7 +63,7 @@ export class TimelapseRecorder {
   }
 
   /** Call on every game tick. Captures when enough game time has passed. */
-  onTick(source: HTMLCanvasElement | null, tick: number, date: string, caption: string): void {
+  onTick(source: HTMLCanvasElement | null, tick: number, date: string, caption: string, stats?: FrameStats): void {
     if (!this.recording || !source) return;
     const now = performance.now();
     // A capture that never finished (a browser hiccup) must not stop the recording.
@@ -74,7 +93,7 @@ export class TimelapseRecorder {
         (blob) => {
           this.busy = false;
           if (!blob || !this.recording) return;
-          this.frames.push({ blob, date, caption });
+          this.frames.push({ blob, date, caption, stats });
           if (this.frames.length >= MAX_FRAMES) {
             this.frames = this.frames.filter((_, i) => i % 2 === 0);
             this.every *= 2;
@@ -150,7 +169,8 @@ export interface RenderOptions {
   subtitle: string;
   portrait: boolean;
   monitor: boolean;
-  preview?: HTMLCanvasElement | null;
+  /** The preview canvas, looked up each frame (it appears after rendering starts). */
+  preview?: () => HTMLCanvasElement | null;
   onProgress?: (t: number) => void;
   signal?: AbortSignal;
 }
@@ -234,6 +254,7 @@ export async function renderTimelapse(o: RenderOptions): Promise<{ blob: Blob; e
     g.fillStyle = '#e9eef3';
     g.fillRect(0, 0, W, H);
     if (bmp) drawCover(g, bmp, W, H, zoom);
+    drawStats(g, o.frames, shown, W, H, o.portrait);
     // Lower third: game date and caption.
     const f = o.frames[shown]!;
     const pad = Math.round(W * 0.03);
@@ -283,12 +304,16 @@ export async function renderTimelapse(o: RenderOptions): Promise<{ blob: Blob; e
       }
       draw(Math.max(0, t));
       o.onProgress?.(Math.max(0, t));
-      if (o.preview) {
-        const pg = o.preview.getContext('2d');
+      const pv = o.preview?.();
+      if (pv) {
+        const pg = pv.getContext('2d');
         if (pg) {
-          o.preview.width = o.preview.clientWidth * (window.devicePixelRatio || 1) || 480;
-          o.preview.height = Math.round((o.preview.width * H) / W);
-          pg.drawImage(out, 0, 0, o.preview.width, o.preview.height);
+          const pw = Math.round(pv.clientWidth * (window.devicePixelRatio || 1)) || 480;
+          if (pv.width !== pw) {
+            pv.width = pw;
+            pv.height = Math.round((pw * H) / W);
+          }
+          pg.drawImage(out, 0, 0, pv.width, pv.height);
         }
       }
     }, 1000 / 30);
@@ -325,4 +350,77 @@ export async function shareOrDownload(blob: Blob, name: string): Promise<void> {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+const money = (v: number): string => (Math.abs(v) >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : `$${(v / 1e6).toFixed(0)}M`);
+
+/** Status strip across the top and two live charts (power price, cash) up to the current frame. */
+function drawStats(g: CanvasRenderingContext2D, frames: TimelapseFrame[], i: number, W: number, H: number, portrait: boolean): void {
+  const st = frames[i]?.stats;
+  if (!st) return;
+  const font = '"Plus Jakarta Sans Variable", system-ui, sans-serif';
+  const stripH = Math.round(H * (portrait ? 0.075 : 0.12));
+  g.save();
+  g.fillStyle = 'rgba(8,18,40,0.78)';
+  g.fillRect(0, 0, W, stripH);
+  const chips: [string, string][] = [
+    ['Cash', money(st.cash)],
+    ['Power', `$${st.price.toFixed(0)}/MWh ${st.fuel}`],
+    ['Load / gen', `${st.loadMW.toFixed(0)} / ${st.genMW.toFixed(0)} MW`],
+    ['Town', `${st.town} ${st.townPct}%`],
+    ['Victory', `${st.vp}/${st.vpTarget} VP`],
+    ['Opinion', `${st.opinion.toFixed(0)}`],
+    ['Footprint', `${st.footprint.toFixed(0)}`],
+    ['Gas', `$${st.gas.toFixed(2)}`],
+    ['GPU', `$${st.gpu.toFixed(2)}/hr`],
+    ['Data', st.data],
+  ];
+  const cols = 5;
+  const rows = Math.ceil(chips.length / cols);
+  const cw = W / cols;
+  const rh = stripH / rows;
+  chips.forEach(([k, v], n) => {
+    const x = (n % cols) * cw + cw * 0.08;
+    const y = Math.floor(n / cols) * rh;
+    g.fillStyle = 'rgba(180,200,235,0.85)';
+    g.font = `600 ${Math.round(rh * 0.26)}px ${font}`;
+    g.fillText(k.toUpperCase(), x, y + rh * 0.38);
+    g.fillStyle = k === 'Data' && v === 'LIVE' ? '#5fe0a0' : '#ffffff';
+    g.font = `700 ${Math.round(rh * 0.36)}px ${font}`;
+    g.fillText(v, x, y + rh * 0.8);
+  });
+  // Charts: power price and cash, history up to this frame.
+  const cwid = Math.round(W * (portrait ? 0.42 : 0.2));
+  const chh = Math.round(H * (portrait ? 0.07 : 0.11));
+  const x0 = W - cwid - Math.round(W * 0.02);
+  let y0 = stripH + Math.round(H * 0.02);
+  const series: [string, (f: FrameStats) => number, string, (v: number) => string][] = [
+    ['Power price', (f) => f.price, '#ffd166', (v) => `$${v.toFixed(0)}`],
+    ['Cash', (f) => f.cash, '#7ee0b0', money],
+  ];
+  for (const [label, pickV, color, fmt] of series) {
+    const vals = frames.slice(0, i + 1).map((f) => (f.stats ? pickV(f.stats) : NaN)).filter((v) => Number.isFinite(v));
+    g.fillStyle = 'rgba(8,18,40,0.72)';
+    g.fillRect(x0, y0, cwid, chh);
+    g.fillStyle = 'rgba(200,215,240,0.9)';
+    g.font = `600 ${Math.round(chh * 0.16)}px ${font}`;
+    g.fillText(`${label}  ${vals.length ? fmt(vals[vals.length - 1]!) : ''}`, x0 + 10, y0 + chh * 0.2);
+    if (vals.length > 1) {
+      const lo = Math.min(...vals);
+      const hi = Math.max(...vals);
+      const span = hi - lo || 1;
+      g.strokeStyle = color;
+      g.lineWidth = Math.max(2, chh * 0.025);
+      g.beginPath();
+      vals.forEach((v, k) => {
+        const px = x0 + 10 + ((cwid - 20) * k) / Math.max(1, frames.length - 1);
+        const py = y0 + chh - 8 - ((chh * 0.62) * (v - lo)) / span;
+        if (k === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      });
+      g.stroke();
+    }
+    y0 += chh + Math.round(H * 0.012);
+  }
+  g.restore();
 }

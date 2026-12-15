@@ -49,6 +49,8 @@ export const money = (v: number): string => {
 // ---------------------------------------------------------------- building lookup
 
 const ALIASES: [RegExp, string][] = [
+  [/security op|\bsoc\b|cyber ?(security|defen[cs]e)|hack/, 'soc'],
+  [/harden|\bemp\b|surge|geomagnetic|solar storm|spare transformer/, 'hardening'],
   [/fire ?(station|dept|department|house)/, 'firestation'],
   [/hospital|clinic|medical|emergency room/, 'hospital'],
   [/water (treatment|cleaning)|wastewater|sewage|clean(ing)? water/, 'watertreatment'],
@@ -243,6 +245,10 @@ export function investmentMemo(s: GameState, type: string): Memo {
       note = 'Sign the deal in the Town window once the plant runs. Delivering it in full also raises public opinion, which speeds up every permit.';
     } else if (outs.length === 0) note = "Output depends on the resource under the parcel (it triples the parcel's market-roll yield).";
     assumptions.push('goods sold at today’s market prices');
+  } else if (def.cyberShield || def.hazardShield) {
+    note = def.cyberShield
+      ? `Insurance, not income: cyberattacks on your plants and halls do ${Math.round(def.cyberShield * 100)}% less harm (a hit can take half your compute offline for days). Pair it with Zero-trust OT security research.`
+      : `Insurance, not income: solar storms and EMPs do ${Math.round((def.hazardShield ?? 0) * 100)}% less damage to your electronics, other disasters 15% less. Pair it with EMP and geomagnetic hardening research.`;
   } else if (def.service) {
     note = `An investment in the town, not an earner: about +${def.opinion ?? 0} public opinion (permits get faster as opinion rises) and ${Math.round((def.growth ?? 0) * 100)}% faster town growth (more demand for your power).${def.damageCut ? ` Cuts storm, fire and flood damage to your sites by ${Math.round(def.damageCut * 100)}%.` : ''}${def.pollutionCut ? ` Cuts pollution complaints by ${Math.round(def.pollutionCut * 100)}%.` : ''}`;
   } else {

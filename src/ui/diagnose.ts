@@ -4,7 +4,7 @@
 
 import { findSpot } from '../advisor/actions';
 import { money } from '../advisor/chief';
-import { BState, bdef, derived, interconnectQuote, type Building, type GameState } from '../sim';
+import { BState, bdef, combineFx, cyberShield, derived, hazardShield, interconnectQuote, type Building, type GameState } from '../sim';
 import type { Game } from '../game/controller';
 
 export interface Fix {
@@ -41,8 +41,13 @@ export function diagnose(s: GameState, b: Building): Diagnosis | null {
     const cost = rushCost(b);
     return {
       title: 'Damaged: under repair',
-      detail: `Storms, floods, fires or a reactor trip knocked this ${def.name} out. Repair crews finish in ${Math.ceil(b.days)} days; until then it earns and supplies nothing. Where a site sits matters: river parcels flood and forest parcels burn.`,
-      fixes: [{ label: `Rush the repairs now (${money(cost)})`, testid: 'fix-rush', run: (game) => game.exec({ t: 'rush', firm: 0, uid: b.uid }).msg }],
+      detail: `A storm, flood, fire, tornado, hail, a solar storm, an electromagnetic pulse or a reactor trip knocked this ${def.name} out. Repair crews finish in ${Math.ceil(b.days)} days; until then it earns and supplies nothing. Where a site sits matters: river parcels flood, forest parcels burn, plains take tornadoes.`,
+      fixes: [
+        { label: `Rush the repairs now (${money(cost)})`, testid: 'fix-rush', run: (game) => game.exec({ t: 'rush', firm: 0, uid: b.uid }).msg },
+        ...(hazardShield(s, 0) < 0.3 ? [{ label: 'Build a Grid hardening yard (spare transformers, surge and GIC blockers)', run: buildNear('hardening') }] : []),
+        ...(!firm.techs.includes('emp-shielding') && firm.researching !== 'emp-shielding' ? [{ label: 'Research EMP and geomagnetic hardening', run: (game: Game) => game.exec({ t: 'research', firm: 0, tech: 'emp-shielding' }).msg }] : []),
+        ...(d.fireCut <= 0 ? [{ label: 'Build a Fire station (30% less storm and fire damage)', run: buildNear('firestation') }] : []),
+      ],
     };
   }
   if (b.state === BState.Off) {
@@ -60,6 +65,17 @@ export function diagnose(s: GameState, b: Building): Diagnosis | null {
     };
   }
   const eff = Math.abs(b.eff);
+  const cyber = combineFx(s).cyber[0] ?? 1;
+  if ((def.hall || def.quantum) && cyber < 0.999) {
+    const fixes: Fix[] = [];
+    if (cyberShield(s, 0) < 0.5) fixes.push({ label: 'Build a Security operations center (60% less harm)', testid: 'fix-soc', run: buildNear('soc') });
+    if (!firm.techs.includes('cyber-defense') && firm.researching !== 'cyber-defense') fixes.push({ label: 'Research Zero-trust OT security', run: (game) => game.exec({ t: 'research', firm: 0, tech: 'cyber-defense' }).msg });
+    return {
+      title: `Cyberattack: ${Math.round((1 - cyber) * 100)}% of your compute is offline`,
+      detail: 'Attackers got into control systems. Recovery takes a day or two; tenants notice every hour of downtime.',
+      fixes,
+    };
+  }
   if (def.hall && firm.live.coolShort > 0.01) {
     return { title: `Cooling short by ${Math.round(firm.live.coolShort * 100)}%`, detail: 'Your halls make more heat than your cooling plants can remove, so the servers are throttled.', fixes: [{ label: 'Add a Dry cooler yard', testid: 'fix-cool', run: buildNear('cool_dry') }] };
   }

@@ -10,7 +10,7 @@ import { derived, touch } from './derived';
 import { logEvent } from './log';
 import { chance, pick, pickWeighted, randInt } from './rng';
 import { BState, type GameState } from './types';
-import { dayOf } from './weather';
+import { dayOf, hazardShield } from './weather';
 
 export function isActive(state: GameState, id: string): boolean {
   return state.events.some((e) => e.id === id);
@@ -51,7 +51,9 @@ export function startEvent(state: GameState, id: string): void {
       // Where a site sits matters: river parcels flood, forest parcels burn.
       const exposure = siteExposure(state.parcels[b.parcel]?.type ?? 'plains', id);
       const cut = derived(state)[b.firm]?.fireCut ?? 0;
-      if (chance(state.rng, Math.min(0.9, fx.damage * exposure * levelOf(state).damage * (1 - cut)))) {
+      const hard = hazardShield(state, b.firm) > 0 ? 0.15 : 0;
+      const hail = id === 'hailstorm' && bdef(b.type).gen?.fuel === 'solar' ? 3 : 1;
+      if (chance(state.rng, Math.min(0.9, fx.damage * exposure * hail * levelOf(state).damage * (1 - cut) * (1 - hard)))) {
         b.state = BState.Broken;
         b.days = randInt(state.rng, 4, 14);
         b.daysTotal = b.days;
@@ -61,6 +63,26 @@ export function startEvent(state: GameState, id: string): void {
     }
     if (hit) {
       detail += ` ${hit} site${hit > 1 ? 's' : ''} damaged.`;
+      touch(state);
+    }
+  }
+  if (fx.electricalDamage) {
+    let hit = 0;
+    for (const b of state.buildings) {
+      if (b.state !== BState.On) continue;
+      const def = bdef(b.type);
+      if (!(def.hall || def.quantum || def.substationMW || def.storage || def.cooling)) continue;
+      const shield = hazardShield(state, b.firm);
+      if (chance(state.rng, Math.min(0.9, fx.electricalDamage * levelOf(state).damage * (1 - shield)))) {
+        b.state = BState.Broken;
+        b.days = randInt(state.rng, 3, 10);
+        b.daysTotal = b.days;
+        b.eff = 0;
+        hit++;
+      }
+    }
+    if (hit) {
+      detail += ` ${hit} site${hit > 1 ? 's' : ''} knocked out.`;
       touch(state);
     }
   }

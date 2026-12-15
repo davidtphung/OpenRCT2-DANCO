@@ -51,6 +51,8 @@ export function planNext(s: GameState): { why: string; action: AgentAction | { d
   const coolers = mine.filter((b) => bdef(b.type).cooling);
   if (halls.length > coolers.length && can('cool_dry') && spare > 9e6) out.push({ why: 'every hall needs a cooling plant', action: { do: 'build', type: 'cool_dry', count: 1 } });
   if (halls.length >= 2 && !mine.some((b) => b.type === 'battery') && can('battery') && spare > 60e6) out.push({ why: 'batteries keep the halls up through grid dips', action: { do: 'build', type: 'battery', count: 1 } });
+  // 3b. Security: a security operations center once the halls are earning.
+  if (halls.length >= 2 && !mine.some((b) => b.type === 'soc') && can('soc') && spare > 50e6) out.push({ why: 'our halls need protection from cyberattacks', action: { do: 'build', type: 'soc', count: 1 } });
   // 4. Goodwill: low opinion slows every permit.
   if (f.opinion < 40) {
     const next = CIVIC_ORDER.find((t) => !d.services.includes(bdef(t).service!) && bdef(t).capex < spare * 0.3 && can(t));

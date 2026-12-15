@@ -59,6 +59,10 @@ export interface BuildingDef {
   /** Direct air capture: tCO2 removed per day at full output, and the extra $/t paid for removal credits. */
   capture?: number;
   removalPremium?: number;
+  /** Cyber defense: share of cyberattack harm removed (security operations center). */
+  cyberShield?: number;
+  /** Physical hardening: share of solar-storm and EMP damage removed (other disasters: less). */
+  hazardShield?: number;
   /** Desalination: fresh water produced per day at full output, acre-feet. */
   desal?: number;
   /** Civic buildings: the town service provided, extra town growth, and side benefits. */
@@ -160,6 +164,10 @@ export interface EventFx {
   nuclearTripDays?: number;
   strike?: number;
   cyber?: number;
+  /** A cyberattack on every firm at once (the utility grid), cut by each firm's defenses. */
+  cyberAll?: number;
+  /** Damage to electronics (halls, labs, substations, storage) from solar storms and EMPs. */
+  electricalDamage?: number;
   computeDemand?: number;
   cleanCreditBonus?: number;
   fossilCap?: number;
@@ -619,6 +627,8 @@ export interface MarketBaseline {
   provenance: Record<string, Provenance>;
   /** Real hazards in effect at game start (NWS alerts, USGS quakes), Real-World Mode only. */
   liveEvents?: { event: string; label: string; source: string }[];
+  /** The latest real-world wholesale price seen while playing (Real-World Mode), $/MWh. */
+  liveWholesale?: number;
   /** Real conditions right now: local temperature (NWS) and US nuclear capacity offline (EIA). */
   conditions?: { tempC?: number; tempLabel?: string; nuclearOutagePct?: number; sources: string[] };
 }

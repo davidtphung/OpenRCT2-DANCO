@@ -120,6 +120,15 @@ export async function refreshLiveData(state: GameState): Promise<boolean> {
   if ((baseline.provenance.overall?.badge ?? 'OFFLINE') === 'OFFLINE') return false;
   b.provenance = baseline.provenance;
   b.fetchedAt = baseline.fetchedAt;
+  // Keep the game's power market anchored to the real one: blend the live wholesale price in
+  // gently (a single real-time spike does not whipsaw the game).
+  const liveW = baseline.provenance.wholesale?.badge === 'LIVE' ? baseline.wholesaleUsdMWh : NaN;
+  if (Number.isFinite(liveW) && liveW > 0 && b.wholesaleUsdMWh > 0) {
+    const target = 0.7 * b.wholesaleUsdMWh + 0.3 * liveW;
+    state.grid.priceScale *= Math.max(0.85, Math.min(1.18, target / b.wholesaleUsdMWh));
+    b.wholesaleUsdMWh = target;
+  }
+  b.liveWholesale = Number.isFinite(liveW) ? liveW : undefined;
   b.retailIndustrialCents = baseline.retailIndustrialCents;
   b.retailCommercialCents = baseline.retailCommercialCents;
   for (const [sym, v] of Object.entries(baseline.commodities)) {

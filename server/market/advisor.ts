@@ -40,6 +40,17 @@ function codexDigest(): string {
     .join('\n');
 }
 
+/** The free models the advisor will try, in order (for the "which model" label). Empty when unknown. */
+export async function advisorModels(env: Record<string, string | undefined>, fetchFn: typeof fetch, now: number): Promise<string[]> {
+  const preferred = env['OPENROUTER_MODEL']?.trim();
+  if (preferred) return [preferred];
+  try {
+    return (await freeModels(fetchFn, now)).slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
 async function freeModels(fetchFn: typeof fetch, now: number): Promise<string[]> {
   if (modelCache && now - modelCache.at < OPENROUTER.modelTtlMs) return modelCache.ids;
   const res = await fetchFn(OPENROUTER.models, { headers: { accept: 'application/json' } });
@@ -103,6 +114,7 @@ ${codexDigest()}`;
   const candidates = preferred ? [preferred] : (await freeModels(fetchFn, now)).slice(0, 4);
   if (!candidates.length) throw new AdvisorError(503, 'No free model is available right now.');
   let last = 'no answer';
+  const tried: string[] = [];
   for (const model of candidates) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 25_000);
@@ -127,18 +139,33 @@ ${codexDigest()}`;
         }),
       });
       if (!res.ok) {
+        const detail = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
+        tried.push(`${model}: HTTP ${res.status} ${detail}`);
         last = `HTTP ${res.status}`;
         continue; // busy or unavailable free model: try the next one
       }
-      const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      const text = await res.text();
+      let body: { choices?: { message?: { content?: string } }[]; error?: { message?: string } };
+      try {
+        // OpenRouter may send keep-alive comment lines (": OPENROUTER PROCESSING") or whitespace before the JSON.
+        body = JSON.parse(text.replace(/^(\s*:[^\n]*\n)+/, '').trim()) as typeof body;
+      } catch {
+        tried.push(`${model}: unreadable reply (${text.slice(0, 80).replace(/\s+/g, ' ')})`);
+        last = 'unreadable reply';
+        continue;
+      }
       const answer = body.choices?.[0]?.message?.content?.trim();
       if (answer) return { answer: answer.slice(0, 3200), model };
+      tried.push(`${model}: ${body.error?.message?.slice(0, 160) ?? 'empty answer'}`);
       last = 'empty answer';
     } catch (err) {
       last = err instanceof Error && err.name === 'AbortError' ? 'timeout' : 'network error';
+      tried.push(`${model}: ${last}${err instanceof Error && err.name !== 'AbortError' ? ` (${err.name}: ${err.message.slice(0, 120)})` : ''}`);
     } finally {
       clearTimeout(timer);
     }
   }
+  // Details go to the server log only (Supabase dashboard > Edge Functions > api > Logs), never to players.
+  console.error('[advisor] no answer', JSON.stringify(tried));
   throw new AdvisorError(502, `The AI advisor is busy (${last}). Try again in a moment.`);
 }

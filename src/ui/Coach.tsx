@@ -4,10 +4,11 @@
 // the step through normal game commands, "Skip tutorial" ends it. Progress is saved with the game
 // (state.tutorialStep), so a reload resumes where the player left off.
 
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game } from '../game/controller';
 import type { GameState } from '../sim';
 import { COACH, type CoachCtx } from './coachSteps';
+import { DEMOS, type Beat } from './coachDemo';
 
 export const COACH_DONE = 99;
 
@@ -31,6 +32,72 @@ export function Coach(props: { game: Game; state: GameState; openWins: string[];
   const ctx: CoachCtx = { game, openWins: props.openWins, openWin: props.openWin };
   const [note, setNote] = useState('');
   const [, force] = useState(0);
+  // Live walkthroughs: "Show me" plays a step's tour (panels, numbers, highlights) and leaves the panel
+  // open; "Do it for me" plays it and does the step; "Watch it play" runs the whole tutorial.
+  const [say, setSay] = useState('');
+  const [watching, setWatching] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const runId = useRef(0);
+  const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  const pulse = (sel?: string) => {
+    if (!sel) return;
+    const el = document.querySelector(sel);
+    if (el instanceof HTMLElement) {
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      el.classList.remove('coach-pulse');
+      void el.offsetWidth;
+      el.classList.add('coach-pulse');
+    }
+  };
+  const playStep = async (i: number, mode: 'show' | 'do'): Promise<void> => {
+    const id = ++runId.current;
+    setBusy(true);
+    const beats: Beat[] = DEMOS[i]?.(game.state, { game, openWins: props.openWins, openWin: props.openWin }) ?? [];
+    for (const b of beats) {
+      if (runId.current !== id) return;
+      if (mode === 'show' && (b.run || b.close)) continue;
+      if (b.say) setSay(b.say);
+      if (b.center) props.centerOn(b.center[0], b.center[1]);
+      if (b.click) {
+        const el = document.querySelector(b.click);
+        if (el instanceof HTMLElement) {
+          el.click();
+          pulse(b.click);
+        }
+      }
+      if (b.highlight) {
+        await sleep(250);
+        pulse(b.highlight);
+      }
+      if (b.run) b.run();
+      await sleep(b.wait);
+    }
+    if (runId.current !== id) return;
+    const st = COACH[i];
+    if (mode === 'do' && st) {
+      if (st.manual) game.exec({ t: 'tutorial', step: i + 1 }, true);
+      else if (!st.done(game.state, { game, openWins: props.openWins, openWin: props.openWin })) {
+        const msg = st.auto?.(game.state, { game, openWins: props.openWins, openWin: props.openWin });
+        if (typeof msg === 'string') setNote(msg);
+      }
+    }
+    setBusy(false);
+  };
+  const stop = () => {
+    runId.current++;
+    setWatching(false);
+    setBusy(false);
+    setSay('');
+  };
+  // Watching: every time a step starts, play it and do it.
+  useEffect(() => {
+    if (!watching || idx >= COACH.length) return;
+    const t = setTimeout(() => void playStep(idx, 'do'), 600);
+    return () => clearTimeout(t);
+  }, [watching, idx]);
+  useEffect(() => {
+    if (watching && idx >= COACH.length) setWatching(false);
+  }, [idx]);
 
   // Advance when the step's goal is met.
   const done = step && !step.manual ? step.done(s, ctx) : false;
@@ -80,18 +147,11 @@ export function Coach(props: { game: Game; state: GameState; openWins: string[];
   const showMe = () => {
     const f = step.focus?.(s);
     if (f) props.centerOn(f[0], f[1]);
-    const el = findTarget(step.targets);
-    if (el) {
-      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      el.classList.remove('coach-pulse');
-      void el.offsetWidth;
-      el.classList.add('coach-pulse');
-    }
+    void playStep(idx, 'show');
   };
 
   const doIt = () => {
-    const msg = step.auto?.(s, ctx);
-    setNote(typeof msg === 'string' ? msg : '');
+    void playStep(idx, 'do');
   };
 
   return (
@@ -106,11 +166,25 @@ export function Coach(props: { game: Game; state: GameState; openWins: string[];
       </div>
       <h3>{step.title}</h3>
       <p>{step.text(s)}</p>
+      {say && (
+        <div class="coach-say" data-testid="coach-say" aria-live="polite">
+          <b>Chief of Staff:</b> {say}
+        </div>
+      )}
       {note && <p class="neg" style={{ margin: '4px 0' }}>{note}</p>}
       <div class="row" style={{ gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button class="btn small ghost" onClick={() => game.exec({ t: 'tutorial', step: COACH_DONE }, true)} data-testid="coach-skip">
+        <button class="btn small ghost" onClick={() => { stop(); game.exec({ t: 'tutorial', step: COACH_DONE }, true); }} data-testid="coach-skip">
           Skip tutorial
         </button>
+        {watching ? (
+          <button class="btn small" onClick={stop} data-testid="coach-stop">
+            Stop watching
+          </button>
+        ) : (
+          <button class="btn small" onClick={() => setWatching(true)} disabled={busy} data-testid="coach-watch" title="The Chief of Staff plays the whole tutorial live, explaining each step">
+            ▶ Watch it play
+          </button>
+        )}
         {step.manual ? (
           <button class="btn primary" onClick={() => game.exec({ t: 'tutorial', step: idx + 1 }, true)} data-testid="coach-next">
             Let's go
@@ -118,12 +192,12 @@ export function Coach(props: { game: Game; state: GameState; openWins: string[];
         ) : (
           <>
             {(step.targets || step.focus) && (
-              <button class="btn small" onClick={showMe} data-testid="coach-show">
+              <button class="btn small" onClick={showMe} disabled={busy || watching} data-testid="coach-show">
                 Show me
               </button>
             )}
             {step.auto && (
-              <button class="btn small primary" onClick={doIt} data-testid="coach-do">
+              <button class="btn small primary" onClick={doIt} disabled={busy || watching} data-testid="coach-do">
                 Do it for me
               </button>
             )}

@@ -3,7 +3,7 @@
 // solar, wind and hydro availability by hour and season. These are simplified
 // teaching curves (see codex: capacity-factor, duck-curve), not meteorology.
 
-import { EVENT } from './data';
+import { EVENT, bdef } from './data';
 import { rand, randNorm } from './rng';
 import { DAYS_PER_MONTH, DAYS_PER_YEAR, HOURS_PER_DAY, START_YEAR, type EventFx, type GameState, type RegionDef } from './types';
 
@@ -106,7 +106,8 @@ export function combineFx(state: GameState): Fx {
     fx.permitMult *= e.permitMult ?? 1;
     fx.largeLoadAdder += e.largeLoadAdder ?? 0;
     if (e.strike && ev.firm >= 0 && ev.firm < n) fx.strike[ev.firm] = Math.min(fx.strike[ev.firm] as number, 1 - e.strike);
-    if (e.cyber && ev.firm >= 0 && ev.firm < n) fx.cyber[ev.firm] = Math.min(fx.cyber[ev.firm] as number, 1 - e.cyber);
+    if (e.cyber && ev.firm >= 0 && ev.firm < n) fx.cyber[ev.firm] = Math.min(fx.cyber[ev.firm] as number, 1 - e.cyber * (1 - cyberShield(state, ev.firm)));
+    if (e.cyberAll) for (let f = 0; f < n; f++) fx.cyber[f] = Math.min(fx.cyber[f] as number, 1 - e.cyberAll * (1 - cyberShield(state, f)));
   }
   // Real US nuclear outages at game start (EIA), above the ~8% the fleet model already assumes.
   const liveNuke = state.flags['liveNuclearOutagePct'];
@@ -175,4 +176,20 @@ export function stepWeatherDaily(state: GameState): void {
   w.wind = Math.max(0.05, Math.min(1, 0.55 * w.wind + 0.45 * (0.1 + 0.85 * rand(r))));
   w.tempNoise = 0.6 * w.tempNoise + 1.6 * randNorm(r);
   if (dayOf(state.tick) % DAYS_PER_YEAR === 0) w.hydro = Math.max(0.7, Math.min(1.25, 1 + 0.18 * randNorm(r)));
+}
+
+/** Share of cyberattack harm a firm's defenses remove: a running security operations center and zero-trust research. */
+export function cyberShield(state: Pick<GameState, 'buildings' | 'firms'>, firm: number): number {
+  let shield = 0;
+  for (const b of state.buildings) if (b.firm === firm && b.state === 2) shield = Math.max(shield, bdef(b.type).cyberShield ?? 0);
+  if (state.firms[firm]?.techs.includes('cyber-defense')) shield += 0.25;
+  return Math.min(0.85, shield);
+}
+
+/** Share of electrical (solar storm, EMP) damage a firm's hardening removes. */
+export function hazardShield(state: Pick<GameState, 'buildings' | 'firms'>, firm: number): number {
+  let shield = 0;
+  for (const b of state.buildings) if (b.firm === firm && b.state === 2) shield = Math.max(shield, bdef(b.type).hazardShield ?? 0);
+  if (state.firms[firm]?.techs.includes('emp-shielding')) shield += 0.6;
+  return Math.min(0.9, shield);
 }

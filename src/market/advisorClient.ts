@@ -4,17 +4,28 @@
 import { defaultMarketBase } from './client';
 
 /** Is the AI advisor configured on the market backend? */
+/** Free models the backend will try, in order, from the last availability check. */
+export let advisorModelList: string[] = [];
+
 export async function advisorAvailable(opts?: { fetch?: typeof fetch; baseUrl?: string }): Promise<boolean> {
   const f = opts?.fetch ?? globalThis.fetch.bind(globalThis);
   try {
     const base = (opts?.baseUrl ?? defaultMarketBase()).replace(/\/+$/, '');
     const res = await f(`${base}/api/market/advisor`);
     if (!res.ok) return false;
-    const b = (await res.json()) as { configured?: unknown };
+    const b = (await res.json()) as { configured?: unknown; models?: unknown };
+    advisorModelList = Array.isArray(b.models) ? b.models.filter((m): m is string => typeof m === 'string').slice(0, 4) : [];
     return b.configured === true;
   } catch {
     return false;
   }
+}
+
+/** A model id as a short readable name: "meta-llama/llama-3.3-70b-instruct:free" -> "llama-3.3-70b-instruct (free)". */
+export function modelName(id: string): string {
+  const free = id.endsWith(':free');
+  const base = id.replace(/:free$/, '').split('/').pop() ?? id;
+  return `${base}${free ? ' (free)' : ''}`;
 }
 
 /** Ask the AI advisor. Resolves an answer, or an error message suitable for the player. */

@@ -132,12 +132,46 @@ function reliability(s: GameState): Playbook {
   return { goal: 'Stop blackouts and power shortages', plan: lines.join('\n'), actions };
 }
 
+function protect(s: GameState): Playbook {
+  const f = s.firms[0]!;
+  const lines = ['Threats: cyberattacks (on your halls, or the whole grid), solar storms and electromagnetic pulses, hurricanes, floods, wildfires, tornadoes, hail and earthquakes.', 'Plan:'];
+  const actions: Extra[] = [];
+  const mine = s.buildings.filter((b) => b.firm === 0);
+  if (!mine.some((b) => b.type === 'soc') && findSpot(s, 'soc')) {
+    lines.push(`${actions.length + 1}. Security operations center (${money(bdef('soc').capex)}): cyberattacks do 60% less harm.`);
+    actions.push({ do: 'build', type: 'soc', count: 1 });
+  }
+  if (!f.techs.includes('cyber-defense') && canResearch(s, 'cyber-defense')) {
+    lines.push(`${actions.length + 1}. Research ${techName('cyber-defense')}: another 25% off cyber harm.`);
+    actions.push({ do: 'research', tech: 'cyber-defense' });
+  }
+  if (!mine.some((b) => b.type === 'hardening') && findSpot(s, 'hardening')) {
+    lines.push(`${actions.length + 1}. Grid hardening yard (${money(bdef('hardening').capex)}): spare transformers and surge blockers; solar storms and EMPs do 35% less damage.`);
+    actions.push({ do: 'build', type: 'hardening', count: 1 });
+  }
+  if (!f.techs.includes('emp-shielding') && canResearch(s, 'emp-shielding') && !actions.some((a) => a.do === 'research')) {
+    lines.push(`${actions.length + 1}. Research ${techName('emp-shielding')}: 60% less solar-storm and EMP damage.`);
+    actions.push({ do: 'research', tech: 'emp-shielding' });
+  }
+  if (!mine.some((b) => b.type === 'battery') && findSpot(s, 'battery')) {
+    lines.push(`${actions.length + 1}. Battery storage keeps critical loads up while the grid recovers.`);
+    actions.push({ do: 'build', type: 'battery', count: 1 });
+  }
+  if (!derived(s)[0]!.services.includes('fire') && findSpot(s, 'firestation')) {
+    lines.push(`${actions.length + 1}. A Fire station cuts storm, fire and flood damage by 30% and the town likes it.`);
+    actions.push({ do: 'build', type: 'firestation', count: 1 });
+  }
+  lines.push('Where you build matters too: avoid river parcels (floods) and forest (wildfire) for critical sites.');
+  return { goal: 'Protect the grid, data centers and systems', plan: lines.join('\n'), actions };
+}
+
 function town(s: GameState): Playbook {
   const p = opinion(s);
   return { goal: 'Grow the town', plan: `The town grows with reliable power, jobs and goodwill; every town service also speeds growth.\n${p.plan}`, actions: p.actions };
 }
 
 const GOALS: [RegExp, (s: GameState) => Playbook][] = [
+  [/protect|secur|cyber|hack|ransom|emp\b|solar storm|disaster|resilien|harden|defend/, protect],
   [/footprint|emission|carbon|pollut|climate|co2|smog|clean (up|energy)|go green|decarboni/, footprint],
   [/opinion|reputation|goodwill|protest|community|engage|town (likes|hates)|permits? (are )?slow/, opinion],
   [/blackout|outage|shortage|reliab|curtail|power cut|not enough power|trip/, reliability],

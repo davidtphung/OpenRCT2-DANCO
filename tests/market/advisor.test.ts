@@ -72,7 +72,7 @@ describe('AI advisor (server)', () => {
   it('answers POST /api/market/advisor and reports configuration on GET', async () => {
     const { f } = fakeOpenRouter();
     const get = await handleMarketRequest(new Request('https://x.test/api/market/advisor'), {}, { fetch: f });
-    expect(await get.json()).toEqual({ configured: false });
+    expect(await get.json()).toMatchObject({ configured: false, models: [] });
     const post = await handleMarketRequest(
       new Request('https://x.test/api/market/advisor', { method: 'POST', body: JSON.stringify({ question: 'Why is my price high?' }), headers: { 'content-type': 'application/json' } }),
       { OPENROUTER_API_KEY: 'k' },

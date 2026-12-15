@@ -492,6 +492,8 @@ function stepProtests(state: GameState): void {
 /** How exposed a parcel type is to a hazard, relative to average (1). Flood plains flood, forests burn. */
 export function siteExposure(parcelType: string, eventId: string): number {
   if (eventId === 'flood' || eventId === 'hurricane') return parcelType === 'river' ? 2.2 : parcelType === 'plains' || parcelType === 'basin' ? 1 : 0.6;
+  if (eventId === 'tornado') return parcelType === 'plains' ? 1.7 : parcelType === 'basin' || parcelType === 'flats' ? 1.2 : 0.7;
+  if (eventId === 'hailstorm') return parcelType === 'plains' || parcelType === 'mesa' ? 1.2 : 1;
   if (eventId === 'wildfire') return parcelType === 'forest' ? 2.4 : parcelType === 'ridge' || parcelType === 'mesa' || parcelType === 'seam' ? 1.3 : parcelType === 'flats' || parcelType === 'playa' || parcelType === 'river' ? 0.4 : 1;
   return 1;
 }

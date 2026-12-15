@@ -18,7 +18,7 @@ export { opinionParts, waterDeal, waterDealPrice, type OpinionParts } from './co
 export { computeVp, objectiveStatus, buildReport, avgReliability, outputScore, firmMW, type Report, type PlantReport, type ObjectiveStatus } from './victory';
 export { CLASS_ORDER, makeEnv } from './grid';
 export { leaseRate } from './industry';
-export { dateLabel, clockLabel, dayOf, hourOf, yearOf, monthOf, seasonOf, outdoorTemp, solarFactor, windFactor, combineFx, fmtTemp, fmtTempDelta } from './weather';
+export { dateLabel, clockLabel, dayOf, hourOf, yearOf, monthOf, seasonOf, outdoorTemp, solarFactor, windFactor, combineFx, fmtTemp, fmtTempDelta, cyberShield, hazardShield } from './weather';
 export { MAP_SIZE, PARCEL_SIZE, PARCEL_PITCH, TOKEN_PIPS } from './mapgen';
 export { hash2, hashString } from './rng';
 export { isRoadTile } from './agents';

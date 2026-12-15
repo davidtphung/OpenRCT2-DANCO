@@ -175,12 +175,12 @@ export const TRACKS: { file: string; title: string; bpm: number; beat: number; l
   { file: 'megacity-pulse.mp3', title: 'Megacity Pulse', bpm: 129.2, beat: 0.04, len: 302 },
   { file: 'zoning-commission.mp3', title: 'Zoning Commission', bpm: 103.36, beat: 0.537, len: 166 },
   { file: 'land-takes-form.mp3', title: 'Land Takes Form', bpm: 136.0, beat: 0.043, len: 219 },
-  { file: 'full-output.mp3', title: 'Full Output', bpm: 83.35, beat: 0.463, len: 120 },
+  { file: 'full-output.mp3', title: 'Full Output', bpm: 83.35, beat: 0.463, len: 166 },
   { file: 'analog-overdrive.mp3', title: 'Analog Overdrive', bpm: 129.2, beat: 0.38, len: 217 },
-  { file: 'drift-above-the-grid.mp3', title: 'Drift Above the Grid', bpm: 95.7, beat: 0.169, len: 120 },
-  { file: 'city-architect.mp3', title: 'City Architect', bpm: 112.35, beat: 0.221, len: 120 },
+  { file: 'drift-above-the-grid.mp3', title: 'Drift Above the Grid', bpm: 95.7, beat: 0.169, len: 210 },
+  { file: 'city-architect.mp3', title: 'City Architect', bpm: 112.35, beat: 0.221, len: 188 },
   { file: 'tidewater-dawn.mp3', title: 'Tidewater Dawn', bpm: 117.45, beat: 0.246, len: 269 },
-  { file: 'skyline-at-golden-hour.mp3', title: 'Skyline at Golden Hour', bpm: 103.36, beat: 0.393, len: 120 },
+  { file: 'skyline-at-golden-hour.mp3', title: 'Skyline at Golden Hour', bpm: 103.36, beat: 0.393, len: 231 },
   { file: 'monsoon-grid.mp3', title: 'Monsoon Grid', bpm: 123.05, beat: 0.448, len: 175 },
   { file: 'power-up-the-grid.mp3', title: 'Power Up the Grid', bpm: 117.45, beat: 0.367, len: 119 },
   { file: 'night-shift-at-the-grid.mp3', title: 'Night Shift at the Grid', bpm: 89.1, beat: 0.499, len: 119 },
@@ -197,15 +197,19 @@ export const TRACKS: { file: string; title: string; bpm: number; beat: number; l
   { file: 'first-light-on-the-grid.mp3', title: 'First Light on the Grid', bpm: 143.55, beat: 0.283, len: 359 },
   { file: 'city-lights-substation-glow.mp3', title: 'City Lights, Substation Glow', bpm: 89.1, beat: 0.179, len: 118 },
 ];
-// Two decks, DJ-style: as a track nears its end the next one fades in underneath it (equal-power
-// crossfade), so the soundtrack flows without gaps. Skipping blends over a couple of seconds.
-const XFADE_END = 6;
-const XFADE_SKIP = 2;
+// Smooth handoffs with no overlap: the ending track fades out (equal-power curve), then the next
+// one, already preloaded on the second deck, fades in. Never two songs at once, never a gap or a
+// hard cut. Skipping does the same, faster.
+const FADE_OUT_END = 4;
+const FADE_OUT_SKIP = 0.8;
+const FADE_IN = 1.5;
+const PRELOAD_AT = 25;
 const decks: HTMLAudioElement[] = [];
 let active = 0;
-let fade: { from: HTMLAudioElement; to: HTMLAudioElement; t0: number; ms: number } | null = null;
+let fade: { deck: HTMLAudioElement; from: number; to: number; t0: number; ms: number; done?: () => void } | null = null;
 let fadeTimer: ReturnType<typeof setInterval> | 0 = 0;
 let watchTimer: ReturnType<typeof setInterval> | 0 = 0;
+let switching = false;
 let trackIdx = 0;
 let nowPlaying = '';
 
@@ -259,8 +263,8 @@ function newDeck(): HTMLAudioElement {
   const d = new Audio();
   d.preload = 'auto';
   d.onended = () => {
-    // Safety net: if a track ends without a crossfade (very short track, slow network), move on.
-    if (musicOn && d === current() && !fade) startTrack(trackIdx + 1, 0);
+    // Safety net: a track that ends before its fade-out began (very short, or a slow network) moves on.
+    if (musicOn && d === current() && !switching) handoff(trackIdx + 1, 0);
   };
   return d;
 }
@@ -274,56 +278,84 @@ function play(d: HTMLAudioElement): void {
   });
 }
 
-function stepFade(): void {
-  if (!fade) return;
-  const k = Math.min(1, (performance.now() - fade.t0) / fade.ms);
-  fade.to.volume = level() * Math.sin((k * Math.PI) / 2);
-  fade.from.volume = level() * Math.cos((k * Math.PI) / 2);
-  if (k >= 1) {
-    fade.from.pause();
-    fade = null;
-    if (fadeTimer) clearInterval(fadeTimer);
-    fadeTimer = 0;
-  }
+/** Ramps one deck's volume on an equal-power curve, then calls `done`. */
+function ramp(deck: HTMLAudioElement, to: number, ms: number, done?: () => void): void {
+  if (fadeTimer) clearInterval(fadeTimer);
+  fade = { deck, from: deck.volume, to, t0: performance.now(), ms: Math.max(1, ms), done };
+  fadeTimer = setInterval(() => {
+    if (!fade) return;
+    const k = Math.min(1, (performance.now() - fade.t0) / fade.ms);
+    const curve = fade.to > fade.from ? Math.sin((k * Math.PI) / 2) : Math.cos((k * Math.PI) / 2);
+    fade.deck.volume = Math.max(0, Math.min(1, fade.to > fade.from ? fade.from + (fade.to - fade.from) * curve : fade.to + (fade.from - fade.to) * curve));
+    if (k >= 1) {
+      const cb = fade.done;
+      fade = null;
+      if (fadeTimer) clearInterval(fadeTimer);
+      fadeTimer = 0;
+      cb?.();
+    }
+  }, 40);
 }
 
-/** Starts track i; with `xfade` seconds it blends in over the track that is playing. */
-function startTrack(i: number, xfade: number): void {
+function fileOf(i: number): string {
+  return `./music/${TRACKS[(i + TRACKS.length) % TRACKS.length]!.file}`;
+}
+
+/** Starts track i on the other deck (preloaded if possible) with a gentle fade-in. */
+function startOn(i: number, fadeIn: number): void {
   trackIdx = (i + TRACKS.length) % TRACKS.length;
   const t = TRACKS[trackIdx]!;
   nowPlaying = t.title;
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('plt-track'));
-  const from = current();
-  if (fade) {
-    // A new blend replaces one in progress: finish the old one at once.
-    fade.from.pause();
-    fade = null;
+  const old = current();
+  if (old && !old.paused) old.pause();
+  const otherIdx = decks.length ? 1 - active : 0;
+  const d = (decks[otherIdx] ??= newDeck());
+  const want = fileOf(trackIdx);
+  if (!d.src.endsWith(want.slice(1))) d.src = want;
+  try {
+    d.currentTime = 0;
+  } catch {
+    // not seekable yet: starts at 0 anyway
   }
-  if (!from || xfade <= 0 || from.paused) {
-    const d = from ?? (decks[active] = newDeck());
-    d.src = `./music/${t.file}`;
-    d.muted = muted;
+  d.muted = muted;
+  active = otherIdx;
+  if (fadeIn > 0) {
+    d.volume = 0;
+    play(d);
+    ramp(d, level(), fadeIn * 1000, () => (switching = false));
+  } else {
     d.volume = level();
     play(d);
-    return;
+    switching = false;
   }
-  const toIdx = 1 - active;
-  const to = (decks[toIdx] ??= newDeck());
-  to.src = `./music/${t.file}`;
-  to.muted = muted;
-  to.volume = 0;
-  play(to);
-  active = toIdx;
-  fade = { from, to, t0: performance.now(), ms: xfade * 1000 };
-  if (fadeTimer) clearInterval(fadeTimer);
-  fadeTimer = setInterval(stepFade, 50);
 }
 
-/** Watches the playing track and starts the crossfade into the next one before it ends. */
+/** Fades the playing track out (no overlap), then starts track i. */
+function handoff(i: number, fadeOut: number): void {
+  const d = current();
+  switching = true;
+  if (!d || d.paused || fadeOut <= 0) {
+    startOn(i, d && !d.paused ? FADE_IN : 0);
+    return;
+  }
+  ramp(d, 0, fadeOut * 1000, () => startOn(i, FADE_IN));
+}
+
+/** Preloads the next track and starts the fade-out shortly before the end. */
 function watch(): void {
   const d = current();
-  if (!musicOn || !d || fade || d.paused || !Number.isFinite(d.duration) || d.duration <= 0) return;
-  if (d.duration - d.currentTime <= XFADE_END) startTrack(trackIdx + 1, Math.min(XFADE_END, Math.max(0.5, d.duration - d.currentTime)));
+  if (!musicOn || !d || switching || d.paused || !Number.isFinite(d.duration) || d.duration <= 0) return;
+  const left = d.duration - d.currentTime;
+  if (left <= PRELOAD_AT && decks.length) {
+    const other = (decks[1 - active] ??= newDeck());
+    const want = fileOf(trackIdx + 1);
+    if (!other.src.endsWith(want.slice(1))) {
+      other.src = want;
+      other.load();
+    }
+  }
+  if (left <= FADE_OUT_END) handoff(trackIdx + 1, Math.max(0.3, left - 0.15));
 }
 
 let waiting = false;
@@ -367,12 +399,12 @@ export function playTrackAt(i: number): void {
     setMusic(true);
     return;
   }
-  startTrack(i, XFADE_SKIP);
+  handoff(i, FADE_OUT_SKIP);
 }
 
 /** Skip to the next soundtrack track (blending into it). */
 export function nextTrack(): void {
-  if (musicOn && current()) startTrack(trackIdx + 1, XFADE_SKIP);
+  if (musicOn && current()) handoff(trackIdx + 1, FADE_OUT_SKIP);
 }
 
 export function setMusic(on: boolean): void {
@@ -380,7 +412,8 @@ export function setMusic(on: boolean): void {
   musicOn = on;
   if (on) {
     try {
-      startTrack(trackIdx, 0);
+      switching = false;
+      startOn(trackIdx, 0);
       if (!watchTimer) watchTimer = setInterval(watch, 400);
       return;
     } catch {
@@ -390,6 +423,7 @@ export function setMusic(on: boolean): void {
     return;
   }
   for (const d of decks) d.pause();
+  switching = false;
   fade = null;
   if (fadeTimer) clearInterval(fadeTimer);
   fadeTimer = 0;

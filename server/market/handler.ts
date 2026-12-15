@@ -7,7 +7,7 @@ import { findCommodity, findRegion } from '../../src/market/seeded.js';
 import { getHazards } from './hazards.js';
 import { getConditions } from './conditions.js';
 import { getGpuBoard } from './gpuBoard.js';
-import { AdvisorError, askAdvisor } from './advisor.js';
+import { AdvisorError, advisorModels, askAdvisor } from './advisor.js';
 import type { RegionSeed, SeedData } from '../../src/market/seeded.js';
 import { trendsOf } from '../../src/market/series.js';
 import { assembleSnapshot, carbonIntensityOf } from '../../src/market/snapshot.js';
@@ -178,7 +178,12 @@ async function route(name: string, url: URL, ctx: MarketContext, env: Env = {}):
       return ratecard(ctx, regionParam(ctx.seed(), url));
     case 'advisor':
       // GET: is the AI advisor set up? (the key itself never leaves the server)
-      return json(200, { configured: !!env['OPENROUTER_API_KEY']?.trim() }, NO_STORE);
+    {
+      // Free models only, tried in this order; the first is the one normally answering.
+      const configured = !!env['OPENROUTER_API_KEY']?.trim();
+      const models = configured ? await advisorModels(env, (i, init) => globalThis.fetch(i, init), Date.now()) : [];
+      return json(200, { configured, models, freeOnly: !env['OPENROUTER_MODEL']?.trim() }, NO_STORE);
+    }
     case 'gpus': {
       const board = await getGpuBoard((input, init) => globalThis.fetch(input, init), ctx.now);
       return json(200, board, cacheControl(1200, !board.isLive), ctx.redact);
