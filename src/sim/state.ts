@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// New-game setup: generate the map, seat the firms, build the regional fleet,
+// calibrate prices to the market baseline and initialise the shared footprint.
+
+import { BAL, PLAYER_COLOR, region as regionOf, RIVALS, RIVAL, scenario as scenarioOf, SEED_DATE, COMMODITIES, TECHS } from './data';
+import { stepOverlaysDaily, initFootprint } from './community';
+import { emptyLedger } from './economy';
+import { buildFleet, calibrateGrid } from './grid';
+import { logEvent } from './log';
+import { generateMap } from './mapgen';
+import { initMarket, refreshPrices } from './market';
+import { makeRng, shuffle } from './rng';
+import type { Firm, FirmLive, GameConfig, GameState, MarketBaseline, RegionDef } from './types';
+import { computeVp } from './victory';
+import { combineFx } from './weather';
+
+export const STATE_VERSION = 1;
+
+export function emptyLive(): FirmLive {
+  return { loadMW: 0, genMW: 0, importMW: 0, exportMW: 0, shedMW: 0, curtailedMW: 0, gridCapMW: 0, itMW: 0, heatMW: 0, coolMW: 0, pue: 0, waterUse: 0, waterRights: 0, emissionsHour: 0, workers: 0, coolShort: 0 };
+}
+
+function makeFirm(id: number, n: number, opts: { defId: string; name: string; short: string; color: string; personality: string; isPlayer: boolean; cash: number; techs: string[] }): Firm {
+  return {
+    id,
+    defId: opts.defId,
+    name: opts.name,
+    short: opts.short,
+    color: opts.color,
+    personality: opts.personality,
+    isPlayer: opts.isPlayer,
+    alive: true,
+    cash: opts.cash,
+    loan: 0,
+    inv: {},
+    techs: [...opts.techs],
+    researching: null,
+    researchPts: 0,
+    rdBudgetDay: 30000,
+    ppaMW: 0,
+    ppaPrice: 0,
+    ppaUntilDay: 0,
+    leaseMult: 1,
+    ccsOn: false,
+    opinion: 55,
+    reputation: 60,
+    relations: new Array<number>(n).fill(0),
+    embargo: new Array<boolean>(n).fill(false),
+    allied: new Array<boolean>(n).fill(false),
+    pactUntilDay: 0,
+    leasedMW: { air: 0, liquid: 0, gpu: 0 },
+    ledger: emptyLedger(),
+    history: [],
+    stats: { plants: {}, emissionsT: 0, cleanInvest: 0, totalInvest: 0, servedMWh: 0, demandMWh: 0, itServed: 0, itDemand: 0, reliability: [], computeMWmonths: 0, goodsValueM: 0, peakImportMW: 0, slaBreaches: 0, blackoutHours: 0 },
+    vp: { profit: 0, output: 0, reliability: 0, research: 0, clean: 0, bonus: 0, total: 0 },
+    futures: [],
+    contracts: [],
+    communitySpend: 0,
+    waste: 0,
+    decomFund: 0,
+    negCashDays: 0,
+    dcTemp: 24,
+    dcTripped: false,
+    keep: {},
+    ai: opts.isPlayer ? null : { nextThinkDay: 0, plantIdx: 0, wantParcel: -1, hallsBuilt: 0 },
+    live: emptyLive(),
+  };
+}
+
+/** The frozen seed-data baseline (Fixed Scenario Mode, and the offline fallback). */
+export function seedBaseline(reg: RegionDef, mode: 'real' | 'fixed' = 'fixed'): MarketBaseline {
+  const commodities: Record<string, number> = {};
+  const provenance: MarketBaseline['provenance'] = {};
+  const src = mode === 'fixed' ? `Fixed scenario snapshot (seed data ${SEED_DATE})` : 'Seeded baseline (ILLUSTRATIVE)';
+  for (const c of COMMODITIES) {
+    if (c.derived) continue;
+    commodities[c.symbol] = c.basePrice;
+    provenance[c.symbol] = { source: src, asOf: SEED_DATE, badge: 'OFFLINE' };
+  }
+  provenance.wholesale = { source: src, asOf: SEED_DATE, badge: 'OFFLINE' };
+  provenance.retailIndustrial = { source: src, asOf: SEED_DATE, badge: 'OFFLINE' };
+  provenance.retailCommercial = { source: src, asOf: SEED_DATE, badge: 'OFFLINE' };
+  return {
+    mode,
+    fetchedAt: SEED_DATE,
+    wholesaleUsdMWh: reg.market.wholesaleUsdMWh,
+    retailIndustrialCents: reg.market.retailIndustrialCents,
+    retailCommercialCents: reg.market.retailCommercialCents,
+    commodities,
+    seasonal: {},
+    provenance,
+  };
+}
+
+export function newGame(cfg: GameConfig): GameState {
+  const scen = scenarioOf(cfg.scenarioId);
+  const reg = regionOf(cfg.regionId);
+  const rng = makeRng(cfg.seed);
+  const { map, parcels } = generateMap(reg, cfg.seed);
+
+  const rivalIds = Array.isArray(scen.rivals) ? scen.rivals : shuffle(rng, RIVALS.map((r) => r.id)).slice(0, scen.rivals);
+  const n = 1 + rivalIds.length;
+  const techs = scen.allTech ? TECHS.map((t) => t.id) : [];
+  const startCash = scen.startCash ?? BAL.startCash;
+  const firms: Firm[] = [makeFirm(0, n, { defId: 'player', name: cfg.companyName || 'Your Company', short: 'YOU', color: PLAYER_COLOR, personality: 'player', isPlayer: true, cash: startCash, techs })];
+  rivalIds.forEach((rid, i) => {
+    const def = RIVAL[rid];
+    if (!def) return;
+    firms.push(makeFirm(i + 1, n, { defId: def.id, name: def.name, short: def.short, color: def.color, personality: def.personality, isPlayer: false, cash: Math.min(startCash, BAL.startCash) * (scen.rivalHandicap ?? 1), techs }));
+  });
+
+  const { fleet, importCapMW } = buildFleet(reg);
+  const state: GameState = {
+    version: STATE_VERSION,
+    cfg,
+    rng,
+    tick: 0,
+    map,
+    parcels,
+    buildings: [],
+    nextUid: 1,
+    firms,
+    grid: {
+      fleet,
+      importCapMW,
+      priceScale: 1,
+      deliveryAdder: 20,
+      price: cfg.baseline.wholesaleUsdMWh,
+      avgPrice: cfg.baseline.wholesaleUsdMWh,
+      demandMW: 0,
+      supplyMW: 0,
+      reserve: 0.15,
+      shedTownMW: 0,
+      shedIndustryMW: 0,
+      marginalFuel: 'gas',
+      hDemand: [],
+      hPrice: [],
+      hShed: [],
+      hFuel: [],
+      relServed: 0,
+      relDemand: 0,
+      townOutageHours: 0,
+      growth: 1,
+      peakMW: 0,
+      utilityAddedMW: 0,
+    },
+    footprint: { stock: 0, crit: 1, value: 0, criticalDays: 0, peak: 0, baselineHour: 1 },
+    market: initMarket(cfg.baseline),
+    events: [],
+    log: [],
+    offers: [],
+    trucks: [],
+    nextId: 1,
+    weather: { cloud: 0.82, wind: 0.5, tempNoise: 0, hydro: 1 },
+    pollution: new Uint8Array(map.w * map.h),
+    landValue: new Uint8Array(map.w * map.h),
+    undo: [],
+    redo: [],
+    outcome: { status: 'playing', winner: -1, reason: '', day: 0 },
+    tutorialStep: 0,
+    flags: { rev: 1 },
+  };
+  calibrateGrid(state, cfg.baseline);
+  initFootprint(state, scen.startFootprint);
+  refreshPrices(state, combineFx(state));
+  for (const sym of Object.keys(state.market.hist)) state.market.hist[sym] = [state.market.prices[sym] ?? 0];
+  stepOverlaysDaily(state);
+  computeVp(state);
+  logEvent(state, 'info', `Welcome to ${reg.name}. Open the Land office, bid on a powered parcel, then connect it with a substation.`, { learn: 'powered-land' });
+  return state;
+}

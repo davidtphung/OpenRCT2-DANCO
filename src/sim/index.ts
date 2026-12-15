@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Public surface of the simulation layer. The UI and renderer import from here.
+
+export * from './types';
+export * from './data';
+export { newGame, seedBaseline, STATE_VERSION } from './state';
+export { stepTick, stepTicks, ROLL_HOUR } from './tick';
+export { applyCommand } from './commands';
+export { saveState, loadState, hashState, StateError } from './serialize';
+export { derived, techFx, loanLimit, landValueOf, byUid, type FirmDerived, type TechFx } from './derived';
+export { canBuild, buildCost, permitDaysFor, drillOdds, buildingAt, minBid, parcelName, ownedParcels, interconnectQuote, hasTech, siteQuality, type CostBreakdown } from './build';
+export { netWorth, ledgerRevenue, ledgerExpenses, inventoryValue, REVENUE_KEYS, EXPENSE_KEYS } from './economy';
+export { spreadFor, ppaQuote, fmtQty, footprintFactor } from './market';
+export { goodPrice, goodsValue, evaluateOffer, describe as describeGoods, canSellPower } from './trade';
+export { opinionParts, type OpinionParts } from './community';
+export { computeVp, objectiveStatus, buildReport, avgReliability, outputScore, firmMW, type Report, type PlantReport, type ObjectiveStatus } from './victory';
+export { CLASS_ORDER, makeEnv } from './grid';
+export { leaseRate } from './industry';
+export { dateLabel, clockLabel, dayOf, hourOf, yearOf, monthOf, seasonOf, outdoorTemp, solarFactor, windFactor, combineFx } from './weather';
+export { MAP_SIZE, PARCEL_SIZE, PARCEL_PITCH, TOKEN_PIPS } from './mapgen';
+export { hash2, hashString } from './rng';
+export { isRoadTile } from './agents';
