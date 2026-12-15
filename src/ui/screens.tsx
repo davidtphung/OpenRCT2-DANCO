@@ -11,6 +11,7 @@ import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import { money, pct, signedPct } from './fmt';
 import { auth, env, leaderboard } from './session';
 import { TRACKS, playTrackAt } from '../game/audio';
+import { saveReportImage } from './reportImage';
 import { BadgeTag, Logo, MixBar, Term } from './widgets';
 
 const DISCLAIMER = 'Educational simulation. Not financial advice. Figures marked OFFLINE (simulated) are illustrative seed values, not market data.';
@@ -635,6 +636,8 @@ export function ReportScreen(props: { state: GameState; user: AuthUser; displayN
   const firm = s.firms[0]!;
   const [board, setBoard] = useState<LeaderboardEntry[]>([]);
   const [boardNote, setBoardNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveNote, setSaveNote] = useState('');
   useEffect(() => {
     void (async () => {
       if (s.outcome.status === 'playing') return;
@@ -657,8 +660,25 @@ export function ReportScreen(props: { state: GameState; user: AuthUser; displayN
         <div class="row" style={{ justifyContent: 'space-between' }}>
           <Brand small />
           <div class="row noprint">
+            <button
+              class="btn"
+              data-testid="save-report-image"
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true);
+                try {
+                  const r = await saveReportImage(s);
+                  setSaveNote(r === 'downloaded' ? 'Saved the report as an image.' : r === 'shared' ? 'Shared the report image.' : '');
+                } catch {
+                  setSaveNote('Could not create the image on this device.');
+                }
+                setSaving(false);
+              }}
+            >
+              {saving ? 'Saving…' : 'Save as image'}
+            </button>
             <button class="btn" onClick={() => window.print()}>
-              Print summary
+              Print
             </button>
             <button class="btn" onClick={props.onKeepPlaying}>
               {s.outcome.status === 'playing' ? 'Back to the game' : 'Keep playing'}
@@ -668,6 +688,11 @@ export function ReportScreen(props: { state: GameState; user: AuthUser; displayN
             </button>
           </div>
         </div>
+        {saveNote && (
+          <p class="dim" role="status">
+            {saveNote}
+          </p>
+        )}
         <h2 data-testid="report-title">
           {s.outcome.status === 'won' ? 'Victory' : s.outcome.status === 'catastrophe' ? 'Catastrophe' : s.outcome.status === 'lost' ? 'Defeat' : s.outcome.status === 'timeup' ? 'Time is up' : 'Progress report'}: {firm.name}
         </h2>

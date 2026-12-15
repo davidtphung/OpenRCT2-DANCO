@@ -115,7 +115,7 @@ tr.click:hover td { background: var(--panel-2); }
 /* ---------- game shell */
 .game { position: absolute; inset: 0; }
 .game canvas.map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; cursor: crosshair; }
-.topbar { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 6px; align-items: stretch; padding: 6px; pointer-events: none; flex-wrap: wrap; }
+.topbar { position: absolute; z-index: 12; top: 0; left: 0; right: 0; display: flex; gap: 6px; align-items: stretch; padding: 6px; pointer-events: none; flex-wrap: wrap; }
 .topbar > * { pointer-events: auto; }
 .chip { background: var(--glass); border: 1px solid rgba(255,255,255,0.7); border-radius: 12px; padding: 4px 11px; display: flex; flex-direction: column; justify-content: center; min-height: 44px; backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); box-shadow: var(--shadow-sm); }
 .chip .k { font-size: 0.66em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); line-height: 1.1; }
@@ -132,7 +132,7 @@ button.chip:hover { border-color: var(--accent); }
 .die.roll { animation: tumble 0.5s ease-out; }
 @keyframes tumble { 0% { transform: rotate(-200deg) scale(0.4); } 100% { transform: none; } }
 
-.toolbar { position: absolute; left: 6px; top: 110px; bottom: 6px; width: 64px; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; scrollbar-width: none; }
+.toolbar { position: absolute; z-index: 10; left: 6px; top: 110px; bottom: 6px; width: 64px; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; scrollbar-width: none; }
 .toolbtn { background: var(--glass); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border: 1px solid rgba(255,255,255,0.7); box-shadow: var(--shadow-sm); border-radius: 12px; color: var(--ink-2); padding: 5px 2px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 0.66em; font-weight: 800; letter-spacing: 0.02em; min-height: 50px; justify-content: center; }
 .toolbtn:hover { color: var(--accent); background: #ffffff; }
 .toolbtn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -188,16 +188,63 @@ button.chip:hover { border-color: var(--accent); }
 .firmcard { background: var(--panel); border: 1px solid var(--line); border-left-width: 8px; border-radius: 10px; padding: 8px 10px; }
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 1px solid rgba(0,0,0,0.15); }
 
-@media (max-width: 720px) {
+.show-sm { display: none !important; }
+.topbar { padding-top: max(6px, env(safe-area-inset-top)); padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+
+/* ---------- phones and short landscape screens */
+@media (max-width: 720px), (max-height: 500px) {
   :root { font-size: calc(13px * var(--ui)); }
-  .toolbar { top: auto; bottom: 6px; left: 6px; right: 6px; width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; height: 56px; }
-  .toolbtn { min-width: 58px; }
-  .palette { left: 6px; right: 6px; top: auto; bottom: 68px; width: auto; max-height: 45vh; }
-  .side { top: auto; bottom: 68px; right: 6px; left: 6px; width: auto; max-height: 40vh; }
-  .toasts { bottom: 70px; width: calc(100vw - 12px); }
-  .win { left: 6px !important; right: 6px; top: 60px !important; width: auto !important; max-height: calc(100vh - 130px); }
-  .tutorial { top: 60px; width: calc(100vw - 12px); }
+  .show-sm { display: flex !important; }
   .chip.hide-sm { display: none; }
+  .topbar { gap: 4px; padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) 4px max(4px, env(safe-area-inset-left)); }
+  .topbar .chip { min-height: 40px; padding: 3px 8px; }
+  .topbar .sec { display: none; }
+  .topbar.more { max-height: 70vh; overflow-y: auto; background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+  .topbar.more .sec { display: flex; }
+  .topbar.more .winrow .btn { min-height: 36px; }
+  .speed .btn { min-width: 32px; min-height: 32px; padding: 0.25em 0.4em; }
+  .toolbar { top: auto; bottom: max(6px, env(safe-area-inset-bottom)); left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right)); width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; height: 56px; }
+  .toolbtn { min-width: 58px; }
+  .palette { left: 6px; right: 6px; top: auto; bottom: calc(68px + env(safe-area-inset-bottom)); width: auto; max-height: 45vh; }
+  .side { top: auto; bottom: calc(68px + env(safe-area-inset-bottom)); right: 6px; left: 6px; width: auto; max-height: 38vh; }
+  .side .advisor-pill { align-self: flex-start; }
+  .advisor-wrap { position: relative; }
+  .advisor-close { position: absolute; right: 6px; top: 6px; z-index: 1; min-width: 32px; min-height: 32px; }
+  .toasts { bottom: calc(70px + env(safe-area-inset-bottom)); width: calc(100vw - 12px); }
+  /* windows become full-screen sheets; wide tables scroll sideways instead of being cut off */
+  .win { left: 0 !important; top: 0 !important; right: 0; bottom: 0; width: auto !important; max-width: none; max-height: none; border-radius: 0; border: none; z-index: 30 !important; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .win header { border-radius: 0; cursor: default; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .win header .btn { min-width: 40px; min-height: 40px; }
+  .win .body { flex: 1 1 auto; -webkit-overflow-scrolling: touch; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .win table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+  .win .tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .tab { white-space: nowrap; }
+  .tutorial { top: auto; bottom: calc(68px + env(safe-area-inset-bottom)); width: calc(100vw - 12px); }
+  .playlist { position: fixed; left: 6px; right: 6px; top: 60px; width: auto; max-height: 70vh; overflow: auto; }
+  .page { padding: max(12px, env(safe-area-inset-top)) 10px 24px; }
+  .card { padding: 16px; }
+  /* label above value so long figures never squeeze */
+  .card .kv { grid-template-columns: 1fr; gap: 0; }
+  .card .kv dt { margin-top: 6px; }
+  .card .kv dd { text-align: left; font-weight: 600; }
+  .card table { display: block; overflow-x: auto; white-space: nowrap; }
+  .topbar.more { z-index: 25; }
+}
+
+/* short landscape phones: tools down the left so the map keeps its height */
+@media (max-height: 500px) and (orientation: landscape) {
+  .topbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .topbar.more { flex-wrap: wrap; }
+  .toolbar { top: 56px; bottom: max(6px, env(safe-area-inset-bottom)); left: max(6px, env(safe-area-inset-left)); right: auto; width: 60px; height: auto; flex-direction: column; overflow-x: hidden; overflow-y: auto; }
+  .toolbtn { min-width: 0; min-height: 46px; }
+  .palette { left: calc(72px + env(safe-area-inset-left)); right: auto; top: 56px; bottom: 6px; width: min(330px, 48vw); max-height: none; }
+  .side { left: auto; right: max(6px, env(safe-area-inset-right)); top: auto; bottom: 6px; width: min(320px, 42vw); max-height: 62vh; }
+  .toasts { left: calc(72px + env(safe-area-inset-left)); right: 6px; bottom: 6px; transform: none; width: auto; }
+  .tutorial { bottom: 6px; left: calc(72px + env(safe-area-inset-left)); transform: none; width: min(420px, 55vw); }
+  .landing .hero { min-height: auto; }
+  .landing .hero-inner { padding-top: 20px; }
+  .landing .hero-logo { width: auto; max-width: 100%; max-height: 42vh; }
+  .landing .lede { font-size: 0.95em; }
 }
 @media (prefers-reduced-motion: reduce) { .toast, .die.roll { animation: none; } }
 @media print {

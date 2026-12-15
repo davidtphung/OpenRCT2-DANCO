@@ -142,3 +142,24 @@ test('installable and playable offline after the first visit', async ({ page, co
   await expect(page.locator('canvas.map')).toBeVisible();
   await context.setOffline(false);
 });
+
+test('phone layout: nothing is cut off sideways, and the compact HUD opens its sheet', async ({ browser }) => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    const ctx = await browser.newContext({ viewport, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    await signIn(page);
+    expect(await fits()).toBe(true);
+    await page.getByTestId('menu-new').click();
+    await page.getByRole('radio', { name: 'Fixed Scenario Mode' }).click();
+    await page.getByTestId('start-game').click();
+    await expect(page.locator('canvas.map')).toBeVisible();
+    expect(await fits()).toBe(true);
+    await page.getByTestId('hud-more').click();
+    await expect(page.getByTestId('win-market')).toBeVisible();
+    await page.getByTestId('win-market').click();
+    await expect(page.locator('section.win[data-win=market]')).toBeVisible();
+    expect(await fits()).toBe(true);
+    await ctx.close();
+  }
+});

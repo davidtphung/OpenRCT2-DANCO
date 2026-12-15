@@ -61,6 +61,20 @@ function Icon(props: { d: string }) {
 
 type Selection = { kind: 'building'; uid: number } | { kind: 'parcel'; id: number } | null;
 
+/** Phones and short landscape screens get the compact layout. */
+export function useSmallScreen(): boolean {
+  const q = '(max-width: 720px), (max-height: 500px)';
+  const [small, setSmall] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
+  useEffect(() => {
+    if (typeof matchMedia === 'undefined') return;
+    const m = matchMedia(q);
+    const on = () => setSmall(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return small;
+}
+
 export function GameScreen(props: { game: Game; onMenu: () => void; onReport: () => void; onSave: (kind: 'auto' | 'manual') => Promise<void>; userLabel: string; openWindow?: WinId }) {
   const { game } = props;
   useTick(game);
@@ -81,7 +95,16 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
   }, []);
   const [hint, setHint] = useState('');
   const [, force] = useState(0);
-  const toggleWin = (id: WinId) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
+  const small = useSmallScreen();
+  const [more, setMore] = useState(false);
+  const [advisorOpen, setAdvisorOpen] = useState(false);
+  // On phones a window fills the screen, so show one at a time and fold the HUD away.
+  const toggleWin = (id: WinId) => {
+    if (small) {
+      setMore(false);
+      setOpen((o) => (o.includes(id) ? [] : [id]));
+    } else setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
+  };
   const openLearn = (id: string) => {
     setLearn(id);
     setOpen((o) => (o.includes('learn') ? o : [...o, 'learn']));
@@ -341,10 +364,14 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
         onContextMenu={(e) => e.preventDefault()}
       />
 
-      <div class="topbar" role="toolbar" aria-label="Game status">
+      <div class={`topbar ${more ? 'more' : ''}`} role="toolbar" aria-label="Game status">
         <button class="chip" onClick={props.onMenu} aria-label="Save and return to the main menu" data-testid="hud-menu">
           <span class="k">Menu</span>
           <span class="v">☰</span>
+        </button>
+        <button class="chip show-sm" onClick={() => setMore((v) => !v)} aria-expanded={more} aria-label={more ? 'Hide stats and windows' : 'Show stats and windows'} data-testid="hud-more">
+          <span class="k">{more ? 'Less' : 'More'}</span>
+          <span class="v">{more ? '▴' : '▾'}</span>
         </button>
         <div class="chip speed" role="group" aria-label="Game speed">
           <div style={{ marginRight: '6px' }}>
@@ -374,25 +401,25 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
             ${s.grid.price.toFixed(0)}/MWh · {net >= 0 ? `+${net.toFixed(0)}` : net.toFixed(0)} MW
           </span>
         </button>
-        <button class="chip" onClick={() => toggleWin('town')} title="Global Footprint: shared by every firm (C)">
+        <button class="chip sec" onClick={() => toggleWin('town')} title="Global Footprint: shared by every firm (C)">
           <span class="k">Global Footprint {fp >= BAL.footprint.critical ? '· CRITICAL' : fp >= BAL.footprint.elevated ? '· ELEVATED' : ''}</span>
           <span class="v row" style={{ gap: '6px', flexWrap: 'nowrap' }}>
             {fp.toFixed(0)}
             <Meter value={fp} color={fp >= BAL.footprint.critical ? '#D55E00' : fp >= BAL.footprint.elevated ? '#E69F00' : '#3fbf7f'} marks={[BAL.footprint.elevated, BAL.footprint.critical]} label="Global Footprint" width={84} />
           </span>
         </button>
-        <button class="chip hide-sm" onClick={() => toggleWin('town')} title="Public opinion of your firm">
+        <button class="chip sec" onClick={() => toggleWin('town')} title="Public opinion of your firm">
           <span class="k">Opinion</span>
           <span class="v">{firm.opinion.toFixed(0)}</span>
         </button>
-        <button class="chip" onClick={() => toggleWin('goals')} title="Victory points (V)">
+        <button class="chip sec" onClick={() => toggleWin('goals')} title="Victory points (V)">
           <span class="k">Victory pts</span>
           <span class="v" data-testid="hud-vp">
             {firm.vp.total}
             {scen.vpTarget < 99 ? ` / ${scen.vpTarget}` : ''}
           </span>
         </button>
-        <button class="chip" onClick={() => toggleWin('market')} title="Daily market roll: parcels with the matching token pay out. A 7 draws an event.">
+        <button class="chip sec" onClick={() => toggleWin('market')} title="Daily market roll: parcels with the matching token pay out. A 7 draws an event.">
           <span class="k">Market roll</span>
           <span class="v">
             {roll[0] ? (
@@ -406,13 +433,13 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
             )}
           </span>
         </button>
-        <button class="chip hide-sm" onClick={() => toggleWin('power')} title="Where this game's starting prices came from">
+        <button class="chip sec" onClick={() => toggleWin('power')} title="Where this game's starting prices came from">
           <span class="k">Market data</span>
           <span class="v">
             <span class={`tag ${overall}`} data-testid="market-badge">{s.cfg.baseline.mode === 'fixed' ? 'FIXED SCENARIO' : overall === 'OFFLINE' ? 'OFFLINE (simulated)' : overall}</span>
           </span>
         </button>
-        <div class="chip" style={{ flexDirection: 'row', gap: '4px', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%' }} role="group" aria-label="Windows">
+        <div class="chip sec winrow" style={{ flexDirection: 'row', gap: '4px', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%' }} role="group" aria-label="Windows">
           {WINDOWS.map((w) => (
             <button key={w.id} class={`btn small ${open.includes(w.id) ? 'on' : ''}`} onClick={() => toggleWin(w.id)} title={`${w.title} (${w.key})`} data-testid={`win-${w.id}`}>
               {w.short}
@@ -495,8 +522,20 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
           <BuildingPanel state={s} b={selB} game={game} onLearn={openLearn} onClose={() => setSel(null)} />
         ) : selP ? (
           <ParcelPanel state={s} p={selP} game={game} onLearn={openLearn} onClose={() => setSel(null)} />
+        ) : small && !advisorOpen ? (
+          <button class="chip advisor-pill" onClick={() => setAdvisorOpen(true)} data-testid="advisor-pill">
+            <span class="k">Advisor</span>
+            <span class="v">💡 Tap for advice</span>
+          </button>
         ) : (
-          <Advisor state={s} onOpen={toggleWin} />
+          <div class="advisor-wrap">
+            {small && (
+              <button class="btn small advisor-close" onClick={() => setAdvisorOpen(false)} aria-label="Hide advisor">
+                ✕
+              </button>
+            )}
+            <Advisor state={s} onOpen={(id) => { toggleWin(id); if (small) setAdvisorOpen(false); }} />
+          </div>
         )}
         {hint && !cat && game.tool.kind !== 'inspect' && <div class="panel">{hint}</div>}
       </aside>
