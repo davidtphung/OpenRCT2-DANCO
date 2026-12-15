@@ -175,6 +175,7 @@ function playTrack(i: number): void {
   const t = TRACKS[trackIdx]!;
   player.src = `./music/${t.file}`;
   nowPlaying = t.title;
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('plt-track'));
   player.volume = 0.45 * volume;
   void player.play().catch((err: unknown) => {
     // Browsers refuse sound until the player has clicked or pressed a key:
@@ -209,6 +210,21 @@ export function autoStartMusic(): void {
     // storage blocked: default on
   }
   if (pref !== '0') setMusic(true);
+}
+
+/** Index of the track playing now (or next to play). */
+export function currentTrackIndex(): number {
+  return trackIdx;
+}
+
+/** Play a given soundtrack track, turning music on if needed. */
+export function playTrackAt(i: number): void {
+  if (!musicOn) {
+    trackIdx = (i + TRACKS.length) % TRACKS.length;
+    setMusic(true);
+    return;
+  }
+  if (player) playTrack(i);
 }
 
 /** Skip to the next soundtrack track. */

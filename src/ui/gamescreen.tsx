@@ -37,7 +37,7 @@ import { Renderer, type OverlayId } from '../render/renderer';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import { buildingIcon } from '../render/sprites';
 import { SPEED_LABEL, type Game, type Speed, type Tool } from '../game/controller';
-import { currentTrack, isMusicOn, isMuted, nextTrack, setMusic, setMuted, sfx } from '../game/audio';
+import { TRACKS, currentTrack, currentTrackIndex, isMusicOn, isMuted, nextTrack, playTrackAt, setMusic, setMuted, sfx } from '../game/audio';
 import { money, mw, pct } from './fmt';
 import { Meter, Term, useTick } from './widgets';
 import { WINDOWS, type WinId, GameWindows } from './windows';
@@ -72,6 +72,13 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
   const [open, setOpen] = useState<WinId[]>(props.openWindow ? [props.openWindow] : []);
   const [learn, setLearn] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<OverlayId>('none');
+  const [showList, setShowList] = useState(false);
+  useEffect(() => {
+    // Re-render when the soundtrack moves on by itself, so the playlist shows the right track.
+    const on = () => force((n) => n + 1);
+    window.addEventListener('plt-track', on);
+    return () => window.removeEventListener('plt-track', on);
+  }, []);
   const [hint, setHint] = useState('');
   const [, force] = useState(0);
   const toggleWin = (id: WinId) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
@@ -444,6 +451,29 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
               ⏭
             </button>
           )}
+          <span style={{ position: 'relative' }}>
+            <button class={`btn small ${showList ? 'on' : ''}`} aria-expanded={showList} aria-label="Playlist" title="Playlist" data-testid="playlist-btn" onClick={() => setShowList((v) => !v)}>
+              ☰♪
+            </button>
+            {showList && (
+              <div class="panel playlist" role="listbox" aria-label="Soundtrack" data-testid="playlist">
+                <h3>Soundtrack</h3>
+                <ol>
+                  {TRACKS.map((t, i) => {
+                    const cur = isMusicOn() && i === currentTrackIndex();
+                    return (
+                      <li key={t.file}>
+                        <button class={`track ${cur ? 'cur' : ''}`} role="option" aria-selected={cur} onClick={() => { playTrackAt(i); force((n) => n + 1); }}>
+                          <span class="ix">{cur ? '▶' : i + 1}</span> {t.title}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <p class="dim">Original music for Powered Land Tycoon. Music starts with the game; ♪ turns it off.</p>
+              </div>
+            )}
+          </span>
         </div>
       </div>
 

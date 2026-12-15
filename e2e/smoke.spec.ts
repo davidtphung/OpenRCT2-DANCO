@@ -48,6 +48,11 @@ test('login, build, simulate, save and continue', async ({ page }) => {
   await page.getByTestId('start-game').click();
   await expect(page.locator('canvas.map')).toBeVisible();
   await expect(page.locator('.chip.speed')).toContainText('Simple');
+  // The soundtrack playlist lists every track.
+  await page.getByTestId('playlist-btn').click();
+  await expect(page.getByTestId('playlist')).toContainText('Grid Online');
+  await expect(page.getByTestId('playlist').locator('li')).toHaveCount(10);
+  await page.getByTestId('playlist-btn').click();
   await page.waitForFunction(() => !!window.__plt);
 
   // --- buy a parcel through the UI
