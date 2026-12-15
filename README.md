@@ -151,6 +151,10 @@ the records Vercel displays for the project.
 | `docs/MARKET_DATA.md`, `docs/AUTH_AND_SAVES.md` | Backend details and what is unverified |
 | `docs/PATTERNS.md`, `docs/THIRD_PARTY.md` | What was studied in OpenRCT2 and Micropolis; no code was copied |
 
+## Credits
+
+Publisher: NLT143 RESEARCH. Author: David T Phung. Created 12/14/2026.
+
 ## Licence
 
 GPL-3.0-or-later. Original code, art and audio. This repository's `develop`

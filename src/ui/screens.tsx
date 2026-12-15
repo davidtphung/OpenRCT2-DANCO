@@ -208,7 +208,7 @@ export function MenuScreen(props: {
           </div>
         )}
         <p class="dim" style={{ marginTop: '14px' }}>
-          {DISCLAIMER} Licensed GPL-3.0-or-later. Original art and audio.
+          Published by NLT143 RESEARCH. Created by David T Phung, 12/14/2026. {DISCLAIMER} Licensed GPL-3.0-or-later. Original art and audio.
         </p>
       </div>
     </main>
