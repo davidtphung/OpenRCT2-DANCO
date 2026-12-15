@@ -2,6 +2,7 @@
 // Full-page screens outside the game map: sign-in, main menu, new-game setup
 // (scenario, region, market mode) and the post-game report.
 
+import { LandingPlayer } from './LandingPlayer';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { AuthError, type AuthUser, type CodeRequestResult, type LeaderboardEntry, type PlayerProfile, type SaveSummary } from '../platform';
 import { LEVELS, LEVEL_IDS, type Level, REGIONS, REGION, RIVAL, SCENARIOS, buildReport, dateLabel, netWorth, objectiveStatus, region as regionOf, scenario as scenarioOf, type GameState, type RegionDef, type ScenarioDef } from '../sim';
@@ -10,7 +11,6 @@ import { badgeOf, type DataPoint, type MarketSnapshot } from '../market/types';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import { money, pct, signedPct } from './fmt';
 import { auth, env, leaderboard } from './session';
-import { TRACKS, playTrackAt, trackLength } from '../game/audio';
 import { saveReportImage } from './reportImage';
 import { BadgeTag, Logo, MixBar, Term } from './widgets';
 
@@ -76,7 +76,7 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
             </p>
             <div class="row hero-cta">
               <a class="btn primary big" href="#play">
-                Play free in your browser
+                Play in your Browser
               </a>
               {SHOW_MAC_DOWNLOAD && (
                 <a class="btn big glassbtn" href={MAC_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" data-testid="mac-download">
@@ -168,23 +168,7 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
           </div>
         ))}
       </section>
-      <section class="ost" aria-label="Original soundtrack">
-        <img class="ost-cover" src="./art/ost-cover.jpg" alt="Powered Land Tycoon original game soundtrack cover" loading="lazy" />
-        <div class="ost-list">
-          <div class="eyebrow">Original game soundtrack</div>
-          <h2>{TRACKS.length} original tracks</h2>
-          <p class="dim">Analog-synth electronica, grand ambient, urban grooves, world fusion and one soulful city-jazz classic, studio-mastered for the game.</p>
-          <ol>
-            {TRACKS.map((t, i) => (
-              <li key={t.file}>
-                <button class="track" type="button" onClick={() => playTrackAt(i)} aria-label={`Play ${t.title}`}>
-                  <span class="ix">{i + 1}</span> <span class="grow">{t.title}</span> <span class="len num">{trackLength(t.len)}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+      <LandingPlayer />
       <footer class="landing-foot">
         <img src="./icons/logo-256.png" width={44} height={44} alt="" aria-hidden="true" />
         <div>

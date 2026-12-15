@@ -467,3 +467,87 @@ tr.clickable:hover td { background: var(--accent-soft); }
 
 /* ---------------------------------------------------------------- league table */
 [data-testid="league"] tr.me td { background: var(--accent-soft); font-weight: 600; }
+
+/* ---------------------------------------------------------------- landing soundtrack player */
+.landing .ost { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 40px; }
+.player {
+  --pl-ink: #1d1d1f; --pl-ink-2: #6e6e73; --pl-accent: #002fa7;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Plus Jakarta Sans', system-ui, sans-serif;
+  background: linear-gradient(180deg, #fbfbfd 0%, #f2f3f6 100%);
+  border: 1px solid rgba(0, 0, 0, 0.06); border-radius: 28px; padding: 22px 22px 18px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04), 0 18px 50px rgba(15, 23, 42, 0.14);
+  display: flex; flex-direction: column; align-items: stretch; gap: 14px; color: var(--pl-ink);
+}
+.player-art { aspect-ratio: 1; border-radius: 16px; overflow: hidden; transform: scale(0.94); transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.45s; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16); }
+.player-art.playing { transform: scale(1); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.26); }
+.player-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.player-now { text-align: center; }
+.player .eyebrow { color: var(--pl-ink-2); letter-spacing: 0.08em; }
+.player-title { font-size: 1.32em; font-weight: 700; letter-spacing: -0.015em; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-sub { color: var(--pl-ink-2); font-size: 0.92em; }
+.player input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; cursor: pointer; margin: 0; }
+.player input[type='range']::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--pl-ink) var(--fill, 0%), rgba(0, 0, 0, 0.12) var(--fill, 0%)); }
+.player input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--pl-ink) var(--fill, 0%), rgba(0, 0, 0, 0.12) var(--fill, 0%)); }
+.player input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; margin-top: -4px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.15s; }
+.player input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+.player input[type='range']:active::-webkit-slider-thumb { transform: scale(1.25); }
+.player input[type='range']:focus-visible { outline: 3px solid rgba(0, 47, 167, 0.35); outline-offset: 2px; border-radius: 6px; }
+.player-times { justify-content: space-between; color: var(--pl-ink-2); font-size: 0.8em; margin-top: -2px; }
+.player-vol { gap: 8px; align-items: center; flex-wrap: nowrap; color: var(--pl-ink-2); }
+.player-vol .vi svg { width: 18px; height: 18px; fill: currentColor; display: block; }
+
+/* the dial: drag around the ring to move through the track */
+.dial {
+  --size: min(232px, 64vw); --p: 0deg;
+  position: relative; width: var(--size); height: var(--size); margin: 4px auto 2px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, #ffffff 0%, #f5f6f9 62%, #eaecf1 100%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 6px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.05), 0 10px 26px rgba(15, 23, 42, 0.12);
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+/* progress: a thin arc around the edge of the dial */
+.dial::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, var(--pl-accent) 0 var(--p), rgba(0, 0, 0, 0.08) var(--p) 360deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - 9px), #000 calc(100% - 8.5px), #000 calc(100% - 4.5px), transparent calc(100% - 4px));
+  mask: radial-gradient(circle closest-side, transparent calc(100% - 9px), #000 calc(100% - 8.5px), #000 calc(100% - 4.5px), transparent calc(100% - 4px));
+}
+.dial::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--pl-accent); box-shadow: 0 0 0 3px #fff, 0 1px 3px rgba(0, 0, 0, 0.3); transform: rotate(var(--p)) translateY(calc(var(--size) / -2 + 6.5px)); transition: transform 0.25s linear; }
+.dial.dragging { cursor: grabbing; }
+.dial.dragging::after { transition: none; }
+.dial:focus-visible { outline: 3px solid rgba(0, 47, 167, 0.35); outline-offset: 4px; }
+.dial-mark { position: absolute; top: 13%; left: 50%; transform: translateX(-50%); font-size: 0.68em; font-weight: 800; letter-spacing: 0.24em; color: var(--pl-accent); z-index: 1; }
+.dial-time { position: absolute; bottom: 13%; left: 50%; transform: translateX(-50%); font-size: 0.78em; font-weight: 600; color: var(--pl-ink-2); z-index: 1; }
+.dial-btn { position: absolute; top: 50%; width: 44px; height: 44px; margin-top: -22px; border: 0; border-radius: 50%; background: transparent; color: var(--pl-ink); display: grid; place-items: center; cursor: pointer; z-index: 1; transition: background 0.15s, transform 0.12s; }
+.dial-btn svg { width: 22px; height: 22px; fill: currentColor; }
+.dial-btn:hover { background: rgba(0, 0, 0, 0.05); }
+.dial-btn:active { transform: scale(0.92); }
+.dial-btn.prev { left: 5%; }
+.dial-btn.next { right: 5%; }
+.dial-center {
+  position: absolute; left: 50%; top: 50%; width: 36%; height: 36%; transform: translate(-50%, -50%); border-radius: 50%; border: 0; z-index: 2; cursor: pointer;
+  background: linear-gradient(180deg, #ffffff 0%, #eef0f4 100%); color: var(--pl-ink);
+  box-shadow: 0 1px 0 #fff inset, 0 0 0 1px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(15, 23, 42, 0.16), 0 0 0 12px rgba(0, 0, 0, 0.025);
+  display: grid; place-items: center; transition: transform 0.12s, box-shadow 0.2s;
+}
+.dial-center svg { width: 40%; height: 40%; fill: currentColor; }
+.dial-center:hover { box-shadow: 0 1px 0 #fff inset, 0 0 0 1px rgba(0, 47, 167, 0.25), 0 6px 16px rgba(15, 23, 42, 0.2); }
+.dial-center:active { transform: translate(-50%, -50%) scale(0.95); }
+.dial-btn:focus-visible, .dial-center:focus-visible { outline: 3px solid rgba(0, 47, 167, 0.4); outline-offset: 2px; }
+
+/* track list: the playing track shows moving level bars */
+.landing .ost-credit { font-size: 1.02em; color: var(--ink-2); margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.landing .ost .track.cur { background: var(--panel); border-color: var(--line); color: var(--accent); }
+.landing .ost .track { min-height: 40px; }
+.eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
+.eq i { display: block; width: 3px; background: var(--accent); border-radius: 1px; animation: eq 0.9s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -0.3s; }
+.eq i:nth-child(3) { animation-delay: -0.6s; }
+@keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .eq i { animation: none; height: 8px; }
+  .player-art, .dial::after { transition: none; }
+}
+@media (max-width: 900px) {
+  .landing .ost { grid-template-columns: 1fr; }
+  .player { max-width: 440px; margin: 0 auto; width: 100%; }
+}

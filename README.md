@@ -98,6 +98,7 @@ tests/, e2e/     Vitest and Playwright
 
 | | |
 |---|---|
+| `docs/OPERATIONS.md` | **Master handbook**: hosting, releases, every API key and where it lives, data sources, release steps, security, performance |
 | `docs/PRD.md` | Product requirements and status |
 | `docs/LANGUAGE.md` | The shared vocabulary for game, Chief of Staff, codex and marketing |
 | `docs/DESIGN.md`, `docs/ROADMAP.md` | Design thesis, systems, milestones |

@@ -167,7 +167,10 @@ function scheduleBar(ac: AudioContext, out: GainNode, when: number, bar: number)
  * The synth loop below is the fallback.
  */
 /** bpm and beat (first-beat offset, seconds) are measured from the audio; the timelapse cuts on them. len is the length in seconds. */
-export const trackLength = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+export const trackLength = (sec: number): string => {
+  const t = Math.max(0, Math.round(sec));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
 export const TRACKS: { file: string; title: string; bpm: number; beat: number; len: number }[] = [
   // Curated like a late-2000s city-sim soundtrack: a strong opener, then grooves, long grand ambient
   // breathers and high-energy peaks in turn.
@@ -219,9 +222,10 @@ function current(): HTMLAudioElement | null {
 }
 
 /** What the soundtrack player is doing right now (for diagnostics). */
-export function musicState(): { on: boolean; muted: boolean; track: string; src: string; paused: boolean; volume: number; time: number; switching: boolean; decks: number } {
+export function musicState(): { on: boolean; muted: boolean; track: string; src: string; paused: boolean; volume: number; time: number; duration: number; switching: boolean; decks: number } {
   const d = current();
-  return { on: musicOn, muted, track: nowPlaying, src: d?.src ?? '', paused: d?.paused ?? true, volume: d?.volume ?? 0, time: d?.currentTime ?? 0, switching, decks: decks.length };
+  const dur = d && Number.isFinite(d.duration) && d.duration > 0 ? d.duration : (TRACKS[trackIdx]?.len ?? 0);
+  return { on: musicOn, muted, track: nowPlaying, src: d?.src ?? '', paused: d?.paused ?? true, volume: d?.volume ?? 0, time: d?.currentTime ?? 0, duration: dur, switching, decks: decks.length };
 }
 if (typeof window !== 'undefined') (window as unknown as { __pltMusic?: unknown }).__pltMusic = musicState;
 
@@ -412,6 +416,49 @@ export function playTrackAt(i: number): void {
 /** Skip to the next soundtrack track (blending into it). */
 export function nextTrack(): void {
   if (musicOn && current()) handoff(trackIdx + 1, FADE_OUT_SKIP);
+  else playTrackAt(trackIdx + 1);
+}
+
+/** Back to the start of this track, or the previous track if this one has barely started. */
+export function prevTrack(): void {
+  const d = current();
+  if (musicOn && d && !d.paused && d.currentTime > 3) {
+    d.currentTime = 0;
+    return;
+  }
+  if (musicOn && d && !d.paused) handoff(trackIdx - 1, FADE_OUT_SKIP);
+  else playTrackAt(trackIdx - 1);
+}
+
+/** Pause the soundtrack where it is (music stays switched on). */
+export function pauseMusic(): void {
+  const d = current();
+  if (d && !d.paused) d.pause();
+}
+
+/** Carry on from where the soundtrack was paused, starting it if needed. */
+export function resumeMusic(): void {
+  if (muted) setMuted(false);
+  const d = current();
+  if (!musicOn || !d) {
+    playTrackAt(trackIdx);
+    return;
+  }
+  if (d.paused) {
+    d.volume = level();
+    play(d);
+  }
+}
+
+/** Jump to a point in the playing track, in seconds. */
+export function seekMusic(sec: number): void {
+  const d = current();
+  if (!d || !Number.isFinite(d.duration) || d.duration <= 0) return;
+  try {
+    d.currentTime = Math.max(0, Math.min(d.duration - 0.5, sec));
+  } catch {
+    // not seekable yet
+  }
 }
 
 export function setMusic(on: boolean): void {
