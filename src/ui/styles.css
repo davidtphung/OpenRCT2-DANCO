@@ -389,3 +389,9 @@ button.chip:hover { border-color: var(--accent); }
 .services-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 10px; margin: 6px 0; }
 .svc { color: var(--ink-3); font-weight: 600; }
 .svc.on { color: #1f7a4d; }
+
+/* Autopilot */
+.autopilot { margin-top: 8px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,0.6); }
+.autopilot.on { border-color: #9fb3ee; background: var(--accent-soft); }
+.autolog { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.82em; max-height: 150px; overflow-y: auto; }
+.autolog li { margin: 2px 0; }

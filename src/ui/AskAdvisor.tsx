@@ -5,8 +5,9 @@
 // for common how-to questions (RULES), and, when it is set up, an AI answer from an OpenRouter free
 // model that is given the same briefing as grounded context (AI).
 
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { ACTION_GUIDE, describeAction, parseOrders, runActions, splitAiActions, type AgentAction } from '../advisor/actions';
+import { autopilotTurn, reserve, type AutoStep } from '../advisor/autopilot';
 import { assetsText, bestBets, chiefAnswer, chiefBriefing, contractsText, findBuildingType, investmentMemo, marketsText, memoText, money, projectsText, returnsText } from '../advisor/chief';
 import type { Game } from '../game/controller';
 import { FAQ, faqAnswer } from '../advisor/rules';
@@ -77,6 +78,18 @@ const Lines = (p: { text: string }) => (
   </>
 );
 
+let pilotOn = (() => {
+  try {
+    return localStorage.getItem('plt.autopilot') === '1';
+  } catch {
+    return false;
+  }
+})();
+let lastAiPlan = 0;
+
+const AUTOPILOT_PROMPT = (cash: string) =>
+  `AUTOPILOT TURN. You are running the company on autopilot for the CEO. Pick the 1 to 3 actions that most increase victory points over the next year while keeping at least ${cash} in cash. Prefer: land with a big grid allotment, a substation on every parcel, data halls with matching cooling, the best-NPV projects, research when the lab is idle, town services when opinion is low. One short sentence of reasoning, then the ACTIONS line.`;
+
 let autoRun = (() => {
   try {
     return localStorage.getItem('plt.cosAuto') === '1';
@@ -102,6 +115,32 @@ export function AskAdvisor(props: { state: GameState; game: Game; onOpen: (id: s
   const push = (t: Turn) => setTurns((all) => [t, ...all].slice(0, 4));
 
   const [auto, setAuto] = useState(autoRun);
+  const [pilot, setPilot] = useState(pilotOn);
+  const [log, setLog] = useState<AutoStep[]>([]);
+  const lastTurn = useRef(-1);
+  const day = Math.floor(props.state.tick / 24);
+  useEffect(() => {
+    if (!pilot || props.state.outcome.status !== 'playing') return;
+    if (lastTurn.current >= 0 && day - lastTurn.current < 7) return;
+    lastTurn.current = day;
+    const add = (steps: AutoStep[]) => steps.length && setLog((l) => [...steps.reverse(), ...l].slice(0, 8));
+    // The AI plans about once a game month (and at most every 2 minutes) when connected; otherwise the built-in strategy.
+    if (ai && Date.now() - lastAiPlan > 120_000) {
+      lastAiPlan = Date.now();
+      const s = props.state;
+      void askAdvisorApi(AUTOPILOT_PROMPT(money(reserve(s))), aiContext(s, 'autopilot')).then((r) => {
+        const split = r.answer ? splitAiActions(r.answer) : { text: '', actions: [] as AgentAction[] };
+        if (!split.actions.length) {
+          add(autopilotTurn(props.game));
+          return;
+        }
+        const res = runActions(props.game, split.actions, props.onOpen);
+        add(res.map((x, i) => ({ day, ok: x.ok, text: `${x.ok ? '' : 'Tried: '}${x.msg || describeAction(split.actions[i]!)}${i === 0 && split.text ? ` (AI: ${split.text.slice(0, 140)})` : ''}` })));
+      });
+      return;
+    }
+    add(autopilotTurn(props.game));
+  }, [day, pilot]);
   const run = (turn: Turn) => {
     if (!turn.actions?.length) return;
     const results = runActions(props.game, turn.actions, props.onOpen);
@@ -173,6 +212,38 @@ export function AskAdvisor(props: { state: GameState; game: Game; onOpen: (id: s
           Ask
         </button>
       </form>
+      <div class={`autopilot ${pilot ? 'on' : ''}`} data-testid="autopilot">
+        <label class="row" style={{ gap: '6px' }}>
+          <input
+            type="checkbox"
+            checked={pilot}
+            onChange={(e) => {
+              pilotOn = (e.target as HTMLInputElement).checked;
+              setPilot(pilotOn);
+              lastTurn.current = -1;
+              if (pilotOn && props.game.speed === 0) props.game.setSpeed(2);
+              try {
+                localStorage.setItem('plt.autopilot', pilotOn ? '1' : '0');
+              } catch {
+                // not remembered
+              }
+            }}
+            data-testid="autopilot-toggle"
+          />
+          <b>Autopilot</b>
+          <span class="dim">{pilot ? (ai ? 'AI Chief of Staff is running the company' : 'running the company with the built-in strategy') : 'let your Chief of Staff run the company'}</span>
+        </label>
+        {pilot && (
+          <ul class="autolog" data-testid="autopilot-log">
+            {log.length === 0 && <li class="dim">Acts once a game week while the clock runs.</li>}
+            {log.map((x, i) => (
+              <li key={i} class={x.ok ? '' : 'dim'}>
+                <span class="num dim">d{x.day}</span> {x.text}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <label class="row dim" style={{ gap: '6px', fontSize: '0.82em', marginTop: '4px' }}>
         <input
           type="checkbox"

@@ -102,3 +102,20 @@ test('Chief of Staff, trade preview, mute and save', async ({ page }) => {
   await expect(page.getByTestId('tl-length').locator('option')).toHaveCount(6);
   expect(errors).toEqual([]);
 });
+
+test('Autopilot: the Chief of Staff runs the company as time passes', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signIn(page, 'pilot@example.com');
+  await page.getByTestId('menu-new').click();
+  await page.locator('[data-region=texas] .hit').click();
+  await page.getByRole('radio', { name: 'Fixed Scenario Mode' }).click();
+  await page.getByTestId('start-game').click();
+  await expect(page.locator('canvas.map')).toBeVisible();
+  await page.getByTestId('autopilot-toggle').check();
+  await page.getByTestId('speed-3').click();
+  await expect(page.getByTestId('autopilot-log')).toContainText('parcel', { timeout: 30_000 });
+  await expect(page.getByTestId('autopilot-log')).toContainText('Substation', { timeout: 40_000 });
+  expect(errors).toEqual([]);
+});
