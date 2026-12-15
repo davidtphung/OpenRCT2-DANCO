@@ -4,6 +4,7 @@
 // always produces the same result.
 
 import { spawnDailyTraffic, stepTrucks } from './agents';
+import { stepTownDaily } from './town';
 import { stepAiDaily } from './ai';
 import { resolveAuctions, stepConstruction } from './build';
 import { stepFootprintDaily, stepOpinionDaily, stepOverlaysDaily } from './community';
@@ -50,6 +51,7 @@ export function stepTick(state: GameState): void {
     stepFootprintDaily(state);
     stepOverlaysDaily(state);
     stepOpinionDaily(state);
+    stepTownDaily(state);
     dailyFinance(state);
     state.grid.relServed *= 0.97;
     state.grid.relDemand *= 0.97;

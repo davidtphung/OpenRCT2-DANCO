@@ -44,3 +44,23 @@ describe('live conditions at game start', () => {
     expect(combineFx(s).fleetOutage['nuclear'] ?? 0).toBeLessThan(0.12);
   });
 });
+
+describe('town growth', () => {
+  it('starts as a village, grows with jobs and reliable power, and its demand grows with it', async () => {
+    const { townSize, townDemandFactor, TOWN_START } = await import('../../src/sim');
+    const s = start('pro');
+    expect(townSize(s)).toBeCloseTo(TOWN_START);
+    const d0 = townDemandFactor(s);
+    stepTicks(s, 24 * 360);
+    expect(townSize(s)).toBeGreaterThan(TOWN_START);
+    expect(townDemandFactor(s)).toBeGreaterThan(d0);
+  });
+
+  it('older saves without a town stay full size', async () => {
+    const { townSize, townDemandFactor } = await import('../../src/sim');
+    const s = start('pro');
+    delete s.town;
+    expect(townSize(s)).toBe(1);
+    expect(townDemandFactor(s)).toBe(1);
+  });
+});

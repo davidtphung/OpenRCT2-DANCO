@@ -42,6 +42,9 @@ import {
   type GameState,
   type HallClass,
   type Ledger,
+  townDemandFactor,
+  townLabel,
+  townSize,
 } from '../sim';
 import type { SaveSummary } from '../platform';
 import { fetchGpuBoard, seededSnapshot } from '../market/client';
@@ -1071,6 +1074,10 @@ function TownWin(props: WP) {
   const total = s.firms.reduce((a, f) => a + f.stats.emissionsT, 0);
   return (
     <Win title="Town and footprint" onClose={props.onClose} width={520} id="town">
+      <div class="note" data-testid="town-size" style={{ marginBottom: '8px' }}>
+        <b>{townLabel(townSize(s))}</b> · size {Math.round(townSize(s) * 100)}% of the region's full town · demand ×{townDemandFactor(s).toFixed(2)}
+        <div class="dim">The town grows with reliable power, jobs from operating plants and factories, and goodwill. Blackouts shrink it. As it grows, so does its electricity demand.</div>
+      </div>
       <h3>
         Public opinion of {firm.name}: {firm.opinion.toFixed(0)} <span class="dim">(heading to {parts.target.toFixed(0)})</span>
       </h3>

@@ -52,7 +52,7 @@ test('login, build, simulate, save and continue', async ({ page }) => {
   // The soundtrack playlist lists every track.
   await page.getByTestId('playlist-btn').click();
   await expect(page.getByTestId('playlist')).toContainText('Grid Online');
-  await expect(page.getByTestId('playlist').locator('li')).toHaveCount(18);
+  await expect(page.getByTestId('playlist').locator('li')).toHaveCount(19);
   await page.getByTestId('playlist-btn').click();
   await page.waitForFunction(() => !!window.__plt);
 

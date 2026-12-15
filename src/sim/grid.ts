@@ -10,6 +10,7 @@
 // commitment, ramp limits or ancillary services (see codex: merit-order, lmp).
 
 import { BAL, bdef, region as regionOf } from './data';
+import { townDemandFactor } from './town';
 import { derived, type FirmDerived } from './derived';
 import { logEvent } from './log';
 import {
@@ -208,7 +209,7 @@ export function calibrateGrid(state: GameState, baseline: MarketBaseline): void 
       const tick = doy * 24 + h;
       const env: Env = { tick, hour: h, day: doy, region, tempC: outdoorTemp(region, tick, 0, 0), fx };
       const offers = baselineOffers(state, env, weather);
-      const demand = region.townPeakMW * townLoadFactor(tick, env.tempC);
+      const demand = region.townPeakMW * townDemandFactor(state) * townLoadFactor(tick, env.tempC);
       const res = clear(offers, demand);
       sumRaw += res.raw;
       for (const o of offers) sumEm += o.used * o.ef;
@@ -279,7 +280,7 @@ export function stepGrid(state: GameState, env: Env, fts: FirmTick[]): void {
   const nFirms = state.firms.length;
 
   const offers = baselineOffers(state, env, state.weather);
-  const townDemand = env.region.townPeakMW * g.growth * townLoadFactor(env.tick, env.tempC) * env.fx.demandMult;
+  const townDemand = env.region.townPeakMW * g.growth * townDemandFactor(state) * townLoadFactor(env.tick, env.tempC) * env.fx.demandMult;
 
   const load = new Array<number>(nFirms).fill(0);
   const internalShed = new Array<number>(nFirms).fill(0);

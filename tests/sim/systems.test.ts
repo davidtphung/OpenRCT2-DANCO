@@ -56,6 +56,7 @@ describe('grid dispatch (merit order)', () => {
 
   it('sheds industry before the town when supply is short', () => {
     const s = game('ohio', 'lab-baseload');
+    s.town!.size = 1; // a full-size town, so the cut fleet really is short
     for (const u of s.grid.fleet) u.mw *= 0.55;
     s.grid.importCapMW = 0;
     const p = claim(s, (x) => x.type === 'plains' && x.gridMW >= 60);
@@ -428,7 +429,7 @@ describe('victory and report', () => {
     expect(s.firms.some((f) => f.vp.total > 0)).toBe(true);
     const rep = buildReport(s, 1);
     expect(rep.advice.length).toBeGreaterThan(0);
-    expect(rep.days).toBeGreaterThan(1000);
+    expect(rep.days).toBeGreaterThan(600); // an idle player's game may end early in catastrophe
     for (const pl of rep.plants) {
       expect(pl.capacityFactor).toBeGreaterThanOrEqual(0);
       expect(pl.capacityFactor).toBeLessThanOrEqual(1);

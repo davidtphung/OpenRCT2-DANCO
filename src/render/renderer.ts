@@ -6,7 +6,7 @@
 // overlay, parcel borders and tokens, then every object (scenery, buildings,
 // trucks) sorted back to front, then cursor, particles and floating labels.
 
-import { BState, Tile, bdef, dayOf, hash2, region as regionOf, solarFactor, windFactor, type Building, type GameState, type Parcel } from '../sim';
+import { BState, Tile, bdef, dayOf, hash2, region as regionOf, solarFactor, townSize, windFactor, type Building, type GameState, type Parcel } from '../sim';
 import { TOKEN_PIPS } from '../sim';
 import { FUEL_COLOR, HH, HW, TH, TW, ramp, rgba, screenToWorld, shade, tileToWorld, worldToTile, type Camera } from './iso';
 import { buildingSprite, scenerySprite, WIND_HUB, WIND_TOWERS } from './sprites';
@@ -490,10 +490,16 @@ export class Renderer {
         if (o.kind === Tile.Trees) kind = `tree${Math.floor(h * 3)}`;
         else if (o.kind === Tile.Rocks) kind = 'rock';
         else {
-          const cx = Math.abs(o.a - 32);
-          const cy = Math.abs(o.b - 32);
-          const core = cx < 5 && cy < 5;
-          kind = core && h > 0.55 ? 'block' : h > 0.86 ? 'shop' : `house${Math.floor(h * 4)}`;
+          // The town grows outward from its centre: a tile is built once the town's size passes
+          // its rank (distance from the centre, with a little jitter); past full size it densifies.
+          const tc = this.townCentre(state);
+          const dist = Math.hypot(o.a - tc.x, o.b - tc.y) / tc.r;
+          const rank = Math.min(1, dist * 0.85 + hash2(o.a, o.b, 29) * 0.2);
+          const size = townSize(state);
+          if (rank > size) continue;
+          const dense = Math.max(0, size - 1) / 0.6;
+          const core = dist < 0.32;
+          kind = core && h > 0.55 - dense * 0.35 ? 'block' : h > 0.86 - dense * 0.25 ? 'shop' : `house${Math.floor(h * 4)}`;
         }
         const sp = scenerySprite(kind, biome);
         const [wx, wy] = tileToWorld(o.a, o.b);
@@ -505,6 +511,30 @@ export class Renderer {
       }
     }
     void season;
+  }
+
+  private townCache: { key: string; x: number; y: number; r: number } | null = null;
+
+  /** Centre and radius of the town's tiles (cached per map). */
+  private townCentre(state: GameState): { x: number; y: number; r: number } {
+    const key = `${state.cfg.seed}|${state.cfg.regionId}`;
+    if (this.townCache?.key === key) return this.townCache;
+    const m = state.map;
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    for (let i = 0; i < m.tile.length; i++) {
+      if (m.tile[i] !== Tile.Town) continue;
+      sx += i % m.w;
+      sy += Math.floor(i / m.w);
+      n++;
+    }
+    const x = n ? sx / n : m.w / 2;
+    const y = n ? sy / n : m.h / 2;
+    let r = 1;
+    for (let i = 0; i < m.tile.length; i++) if (m.tile[i] === Tile.Town) r = Math.max(r, Math.hypot((i % m.w) - x, Math.floor(i / m.w) - y));
+    this.townCache = { key, x, y, r };
+    return this.townCache;
   }
 
   private drawBuilding(state: GameState, b: Building, now: number): void {

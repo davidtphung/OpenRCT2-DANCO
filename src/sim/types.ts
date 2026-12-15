@@ -670,6 +670,8 @@ export interface GameState {
   outcome: Outcome;
   tutorialStep: number;
   flags: Record<string, number>;
+  /** Town growth (absent in saves from before towns grew: those stay full size). */
+  town?: { size: number; milestone: number; outageSeen: number };
 }
 
 // ---------------------------------------------------------------- commands

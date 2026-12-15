@@ -147,7 +147,7 @@ function scheduleBar(ac: AudioContext, out: GainNode, when: number, bar: number)
 }
 
 /**
- * The soundtrack (public/music): eighteen original tracks, studio-mastered to -14 LUFS with mono bass:
+ * The soundtrack (public/music): nineteen original tracks, studio-mastered to -14 LUFS with mono bass:
  * high-energy analog-synth electronica, grand ambient, urban grooves, world fusion, city jazz and beat rock.
  * The synth loop below is the fallback.
  */
@@ -164,10 +164,11 @@ export const TRACKS = [
   { file: 'city-architect.mp3', title: 'City Architect' },
   { file: 'skyline-at-golden-hour.mp3', title: 'Skyline at Golden Hour' },
   { file: 'night-shift-at-the-grid.mp3', title: 'Night Shift at the Grid' },
+  { file: 'drift-above-the-grid.mp3', title: 'Drift Above the Grid' },
   { file: 'power-up-the-grid.mp3', title: 'Power Up the Grid' },
   { file: 'gridline-nights.mp3', title: 'Gridline Nights' },
   { file: 'gigawatt-sunrise.mp3', title: 'Gigawatt Sunrise' },
-  { file: 'grid-and-groove.mp3', title: 'Grid and Groove' },
+  { file: 'downtown-after-dark.mp3', title: 'Downtown After Dark' },
   { file: 'data-center-night-run.mp3', title: 'Data Center Night Run' },
   { file: 'steel-and-current.mp3', title: 'Steel and Current' },
   { file: 'control-room-overdrive.mp3', title: 'Control Room Overdrive' },

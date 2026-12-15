@@ -3,6 +3,7 @@
 
 export * from './types';
 export * from './data';
+export { townSize, townLabel, townDemandFactor, TOWN_START } from './town';
 export { LEVELS, LEVEL_IDS, levelOf, type LevelMods } from './level';
 export { newGame, seedBaseline, STATE_VERSION } from './state';
 export { stepTick, stepTicks, ROLL_HOUR } from './tick';

@@ -18,6 +18,8 @@ export interface LevelMods {
   /** Opinion below which residents may blockade a site. */
   protestBelow: number;
   protestDelay: number;
+  /** How fast the town grows. */
+  townGrowth: number;
 }
 
 export const LEVELS: Record<Level, LevelMods> = {
@@ -33,6 +35,7 @@ export const LEVELS: Record<Level, LevelMods> = {
     interest: 0.6,
     protestBelow: 20,
     protestDelay: 0.5,
+    townGrowth: 1.4,
   },
   pro: {
     label: 'Pro',
@@ -46,6 +49,7 @@ export const LEVELS: Record<Level, LevelMods> = {
     interest: 1,
     protestBelow: 32,
     protestDelay: 1,
+    townGrowth: 1,
   },
 };
 

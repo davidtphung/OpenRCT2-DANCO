@@ -3,6 +3,7 @@
 // calibrate prices to the market baseline and initialise the shared footprint.
 
 import { BAL, PLAYER_COLOR, region as regionOf, RIVALS, RIVAL, scenario as scenarioOf, SEED_DATE, COMMODITIES, TECHS } from './data';
+import { TOWN_START } from './town';
 import { levelOf } from './level';
 import { stepOverlaysDaily, initFootprint } from './community';
 import { emptyLedger } from './economy';
@@ -164,6 +165,7 @@ export function newGame(cfg: GameConfig): GameState {
     outcome: { status: 'playing', winner: -1, reason: '', day: 0 },
     tutorialStep: 0,
     flags: { rev: 1 },
+    town: { size: TOWN_START, milestone: 0, outageSeen: 0 },
   };
   calibrateGrid(state, cfg.baseline);
   initFootprint(state, scen.startFootprint);
