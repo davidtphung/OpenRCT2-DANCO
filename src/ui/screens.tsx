@@ -14,6 +14,10 @@ import { TRACKS, playTrackAt } from '../game/audio';
 import { saveReportImage } from './reportImage';
 import { BadgeTag, Logo, MixBar, Term } from './widgets';
 
+/** The Mac download is hidden for now; set to true to show the button on the landing page again. */
+const SHOW_MAC_DOWNLOAD = false;
+const MAC_DOWNLOAD_URL = 'https://github.com/davidtphung/OpenRCT2-DANCO/releases/latest';
+
 const DISCLAIMER = 'Educational simulation. Not financial advice. Figures marked OFFLINE (simulated) are illustrative seed values, not market data.';
 
 function Brand(props: { small?: boolean }) {
@@ -74,9 +78,11 @@ export function LoginScreen(props: { onSignedIn: (user: AuthUser) => void }) {
               <a class="btn primary big" href="#play">
                 Play free in your browser
               </a>
-              <a class="btn big glassbtn" href="https://github.com/davidtphung/OpenRCT2-DANCO/releases/latest" target="_blank" rel="noopener noreferrer" data-testid="mac-download">
-                Download for Mac
-              </a>
+              {SHOW_MAC_DOWNLOAD && (
+                <a class="btn big glassbtn" href={MAC_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" data-testid="mac-download">
+                  Download for Mac
+                </a>
+              )}
             </div>
           </div>
       <div class="card signin" id="play">
