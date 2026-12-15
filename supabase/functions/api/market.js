@@ -83,6 +83,7 @@ var regions_default = {
     },
     {
       id: "arizona",
+      caisoRtNode: "ELAP_AZPS-APND",
       name: "Arizona",
       state: "AZ",
       stateName: "Arizona",
@@ -221,6 +222,7 @@ var regions_default = {
     },
     {
       id: "oregon",
+      caisoRtNode: "ELAP_PACW-APND",
       name: "Oregon",
       state: "OR",
       stateName: "Oregon",
@@ -289,6 +291,7 @@ var regions_default = {
     },
     {
       id: "nevada",
+      caisoRtNode: "ELAP_NEVP-APND",
       name: "Nevada",
       state: "NV",
       stateName: "Nevada",
@@ -323,6 +326,7 @@ var regions_default = {
     },
     {
       id: "washington",
+      caisoRtNode: "ELAP_PSEI-APND",
       name: "Washington",
       state: "WA",
       stateName: "Washington",
@@ -755,6 +759,7 @@ function parseRegion(x, index) {
     iso: parseIso(x["iso"]),
     isoZone: asString(x["isoZone"]) ?? "",
     balancingAuthority: asString(x["balancingAuthority"]) ?? "",
+    rtNode: asString(x["caisoRtNode"]) ?? void 0,
     name: asString(x["name"]) ?? id,
     utility: asString(x["utility"]) ?? "",
     hubLabel: asString(x["hubLabel"]) ?? "",
@@ -5272,7 +5277,8 @@ MARKET ROLL AND EVENTS
 - Events (heat waves, storms, outages, protests, price shocks) change demand, output, prices or damage sites. In Real-World Mode, live weather alerts can start the game with an event in effect.
 
 TOWN, OPINION AND FOOTPRINT
-- Public opinion of your firm comes from jobs you provide, community projects and parks, your clean share, pollution and noise near town, blackouts blamed on industry, unease about reactors, and your share of a high footprint.
+- Town services (Town tools): Fire station, Hospital, Water treatment plant, School, Community center and library, Electric bus depot. Each raises public opinion and speeds town growth; fire stations cut storm/fire/flood damage to your sites by about 30%, water treatment cuts pollution complaints by a quarter, schools speed research a little. All six give a bonus.
+- Public opinion of your firm comes from jobs you provide, community projects and parks, town services you run, your clean share, pollution and noise near town, blackouts blamed on industry, unease about reactors, and your share of a high footprint.
 - The town starts as a village and grows with reliable power, jobs and goodwill; its electricity demand grows with it.
 - The Global Footprint is shared by every firm. If it stays critical too long the game ends in catastrophe. The carbon price rises with the footprint.
 
@@ -5332,9 +5338,18 @@ async function askAdvisor(input, env, ip, fetchFn, now) {
   if (!key) throw new AdvisorError(503, "not-configured");
   const question = typeof input.question === "string" ? input.question.trim().slice(0, 600) : "";
   if (question.length < 2) throw new AdvisorError(400, "Ask a question.");
-  const context = typeof input.context === "string" ? input.context.slice(0, 6e3) : "";
+  const context = typeof input.context === "string" ? input.context.slice(0, 9500) : "";
   rateLimit(ip, now);
-  const system = `You are the in-game advisor for Powered Land Tycoon, an educational energy and city-building tycoon game. Answer the player's question about THIS game: be concrete, friendly and brief (at most about 120 words, short paragraphs or 2-5 bullet points). Use the rules below as the source of truth; if they do not cover something, say you are not sure and point to the in-game window that shows it (Land, Power, Finance, Market, Trade, Research, Ops, Town, Goals, Learn). Use the player's game summary to tailor advice. Never invent game features. This is an educational simulation, not financial advice.
+  const system = `You are the player's Chief of Staff in Powered Land Tycoon, an educational energy and city-building tycoon game: a sharp, numerate operator who runs the numbers on the business, construction timelines, contracts, live markets and the town, and tells the CEO what to do next. Answer about THIS game only.
+
+HOW TO ANSWER
+- Lead with the answer or recommendation in one sentence, then the math, then at most 2 next steps.
+- Do the math explicitly with the numbers in MY GAME RIGHT NOW (briefing, memos, prices): show each step on its own line, e.g. "Revenue: 12 MW x 85% x 1,000 kW x $195/kW-month x 12 = $23.9M/yr". Round sensibly; use $k/$M/$B.
+- Use only numbers given to you or derived from them. If a number is missing, say which window shows it (Land, Power, Finance, Market, Trade, Research, Ops, Town, Goals, Learn) instead of inventing it.
+- Game facts: a game year is 360 days and 8,640 hours; a month is 30 days. Payback = all-in cost / yearly net cash. NPV discounts at the game's loan rate. Permits come before construction; public opinion and the region change permit time.
+- Timelines: online date = today + permit days + construction days. Contracts: value = (market price - contract price) x volume x time.
+- You can act: if the CEO gives an order (build, buy, research, speed, contracts, loans), say what you will do and why, then add the ACTIONS line exactly as described in the ACTION VERBS section of MY GAME RIGHT NOW. The CEO approves before anything runs.
+- Keep it under about 180 words. Short lines or bullets. No tables wider than 3 columns. Educational simulation, not financial advice.
 
 ${RULES_PRIMER}
 
@@ -5364,7 +5379,7 @@ ${context}
         body: JSON.stringify({
           model,
           temperature: 0.3,
-          max_tokens: 500,
+          max_tokens: 700,
           messages: [
             { role: "system", content: system },
             { role: "user", content: user }
@@ -5377,7 +5392,7 @@ ${context}
       }
       const body = await res.json();
       const answer = body.choices?.[0]?.message?.content?.trim();
-      if (answer) return { answer: answer.slice(0, 2400), model };
+      if (answer) return { answer: answer.slice(0, 3200), model };
       last = "empty answer";
     } catch (err) {
       last = err instanceof Error && err.name === "AbortError" ? "timeout" : "network error";
@@ -5814,7 +5829,12 @@ var CAISO_API = {
     price: ["MW", "VALUE", "PRC"]
   },
   /** Rows also carry the congestion, energy and loss components (MCC, MCE, MCL): only the total LMP is used. */
-  lmpTypeTotal: "LMP"
+  lmpTypeTotal: "LMP",
+  /**
+   * Western Energy Imbalance Market areas (Arizona, Nevada, the Pacific Northwest): 15-minute
+   * real-time prices at each area's load aggregation point. Verified live 2026-12-15.
+   */
+  realTime: { queryName: "PRC_RTPD_LMP", marketRunId: "RTPD", version: "3", lookbackMs: 6 * 36e5 }
 };
 var DAY_MS3 = 864e5;
 var pad = (n) => String(n).padStart(2, "0");
@@ -5851,6 +5871,22 @@ function parseCsv(text) {
 var CaisoProvider = class extends BaseProvider {
   id = "caiso";
   async getWholesalePrice(region) {
+    if (region.iso !== "CAISO" && region.rtNode) {
+      const rt = await this.realTime(region.rtNode);
+      const now2 = this.deps.now();
+      const started2 = rt.filter((i) => i.ms <= now2);
+      const cur = started2.length > 0 ? started2[started2.length - 1] : rt[rt.length - 1];
+      return {
+        unit: "$/MWh",
+        source: `CAISO OASIS ${CAISO_API.realTime.queryName} (${region.rtNode}, Western EIM)`,
+        sourceUrl: CAISO_API.portalUrl,
+        isLive: true,
+        isStale: false,
+        note: "15-minute real-time price in the Western Energy Imbalance Market at this area\u2019s load point",
+        value: cur.price,
+        asOf: new Date(cur.ms).toISOString()
+      };
+    }
     const intervals = await this.intervals(region);
     const now = this.deps.now();
     const started = intervals.filter((i) => i.ms <= now);
@@ -5861,6 +5897,7 @@ var CaisoProvider = class extends BaseProvider {
     if (req.kind !== "wholesale") throw this.unavailable("unsupported", "CAISO serves wholesale prices only");
     const region = findRegion(this.deps.seed(), req.id);
     if (!region) throw this.unavailable("unsupported", "unknown region");
+    if (region.iso !== "CAISO") throw this.unavailable("unsupported", "history is day-ahead CAISO only");
     const intervals = await this.intervals(region);
     const points = intervals.map((i) => ({ t: new Date(i.ms).toISOString(), value: i.price }));
     return { ...this.meta(region), value: points, asOf: points[points.length - 1].t };
@@ -5874,6 +5911,25 @@ var CaisoProvider = class extends BaseProvider {
       isStale: false,
       note: "day-ahead market hourly LMP (cleared the day before), not the real-time price"
     };
+  }
+  /** The last few hours of 15-minute real-time prices at a Western EIM node, oldest first. */
+  realTime(node) {
+    const rt = CAISO_API.realTime;
+    const now = this.deps.now();
+    const end = Math.floor(now / 9e5) * 9e5 + 9e5;
+    return this.memo.get(`rt:${node}:${end}`, async () => {
+      const url = new URL(CAISO_API.endpoint);
+      const q = url.searchParams;
+      q.set("queryname", rt.queryName);
+      q.set("market_run_id", rt.marketRunId);
+      q.set("node", node);
+      q.set("startdatetime", oasisDateTime(end - rt.lookbackMs));
+      q.set("enddatetime", oasisDateTime(end));
+      q.set("version", rt.version);
+      q.set("resultformat", CAISO_API.resultFormat);
+      const zip = await requestBytes(this.id, this.http, url.toString());
+      return this.parse(zip, node);
+    });
   }
   /** The day's LMP intervals for the region's node, oldest first. */
   intervals(region) {
