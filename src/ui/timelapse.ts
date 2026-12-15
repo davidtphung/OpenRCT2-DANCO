@@ -23,9 +23,12 @@ export class TimelapseRecorder {
   /** Game hours between captures; doubles each time the buffer is thinned. */
   every = 3;
   portrait = false;
+  /** Called after every captured frame (to refresh the counter). */
+  onChange: (() => void) | null = null;
   private lastTick = -Infinity;
   private lastWall = 0;
   private busy = false;
+  private busySince = 0;
   private scratch: HTMLCanvasElement | null = null;
 
   start(source: HTMLCanvasElement): void {
@@ -42,13 +45,20 @@ export class TimelapseRecorder {
 
   /** Call on every game tick. Captures when enough game time has passed. */
   onTick(source: HTMLCanvasElement | null, tick: number, date: string, caption: string): void {
-    if (!this.recording || this.busy || !source) return;
-    if (tick - this.lastTick < this.every) return;
+    if (!this.recording || !source) return;
     const now = performance.now();
+    // A capture that never finished (a browser hiccup) must not stop the recording.
+    if (this.busy && now - this.busySince < 2000) return;
+    // Game time drives the timelapse; while the clock is paused or slow, a frame a second still
+    // records what is on screen (panning, building).
+    const gameDue = tick - this.lastTick >= this.every;
+    const wallDue = now - this.lastWall >= 1000;
+    if (!gameDue && !wallDue) return;
     if (now - this.lastWall < MIN_WALL_MS) return;
     this.lastTick = tick;
     this.lastWall = now;
     this.busy = true;
+    this.busySince = now;
     const [w, h] = this.portrait ? [720, 1280] : [1280, 720];
     const c = (this.scratch ??= document.createElement('canvas'));
     c.width = w;
@@ -58,20 +68,25 @@ export class TimelapseRecorder {
       this.busy = false;
       return;
     }
-    drawCover(g, source, w, h);
-    c.toBlob(
-      (blob) => {
-        this.busy = false;
-        if (!blob || !this.recording) return;
-        this.frames.push({ blob, date, caption });
-        if (this.frames.length >= MAX_FRAMES) {
-          this.frames = this.frames.filter((_, i) => i % 2 === 0);
-          this.every *= 2;
-        }
-      },
-      'image/jpeg',
-      0.8,
-    );
+    try {
+      drawCover(g, source, w, h);
+      c.toBlob(
+        (blob) => {
+          this.busy = false;
+          if (!blob || !this.recording) return;
+          this.frames.push({ blob, date, caption });
+          if (this.frames.length >= MAX_FRAMES) {
+            this.frames = this.frames.filter((_, i) => i % 2 === 0);
+            this.every *= 2;
+          }
+          this.onChange?.();
+        },
+        'image/jpeg',
+        0.8,
+      );
+    } catch {
+      this.busy = false;
+    }
   }
 }
 

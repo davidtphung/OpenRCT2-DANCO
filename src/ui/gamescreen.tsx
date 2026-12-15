@@ -3,7 +3,7 @@
 // top bar, build palette, inspector, advisor, toasts and tutorial. All changes
 // to the game go through `game.exec(command)`.
 
-import { AskAdvisor } from './AskAdvisor';
+import { AskAdvisor, isAutopilotOn } from './AskAdvisor';
 import { TimelapseControls } from './TimelapseDialog';
 import { Coach, COACH_DONE } from './Coach';
 import { diagnose } from './diagnose';
@@ -398,6 +398,12 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
           <span class="k">{saving ? 'Saving' : 'Save'}</span>
           <span class="v">💾</span>
         </button>
+        {isAutopilotOn() && (
+          <button class="chip pilot-chip" onClick={() => setAdvisorOpen(true)} title="Your Chief of Staff is playing the game. Open the panel to watch or switch it off." data-testid="pilot-badge">
+            <span class="k">Chief of Staff</span>
+            <span class="v">AUTOPILOT</span>
+          </button>
+        )}
         <button class="chip show-sm" onClick={() => setMore((v) => !v)} aria-expanded={more} aria-label={more ? 'Hide stats and windows' : 'Show stats and windows'} data-testid="hud-more">
           <span class="k">{more ? 'Less' : 'More'}</span>
           <span class="v">{more ? '▴' : '▾'}</span>

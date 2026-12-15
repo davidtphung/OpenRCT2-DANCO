@@ -17,6 +17,7 @@ function fakeGame(s: GameState): Game {
     exec: (cmd: Command) => applyCommand(s, cmd),
     setSpeed: (v: number) => (speed = v),
     fastForward: (ticks: number) => stepTicks(s, ticks),
+    toast: () => undefined,
   } as unknown as Game;
 }
 

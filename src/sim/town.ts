@@ -4,11 +4,12 @@
 // shrink it and a critical footprint slows it. Its electricity demand grows with it, so the market
 // tightens as the city grows. Saves from before towns grew have no `town` and stay full size.
 
-import { BState, type GameState } from './types';
+import { BState, Tile, type GameState } from './types';
 import { bdef, BAL } from './data';
-import { derived } from './derived';
+import { derived, touch } from './derived';
 import { levelOf } from './level';
 import { logEvent } from './log';
+import { hash2 } from './rng';
 
 export const TOWN_START = 0.35;
 export const TOWN_MAX = 1.6;
@@ -58,9 +59,56 @@ export function stepTownDaily(state: GameState): void {
   const civicF = 1 + Math.min(0.5, derived(state).reduce((a, d) => a + d.civicGrowth, 0));
   const rate = 0.0016 * jobsF * opF * footF * civicF * levelOf(state).townGrowth;
   t.size = Math.min(TOWN_MAX, t.size + rate * (1 - t.size / (TOWN_MAX + 0.1)));
+  annexIfGrown(state);
   const next = MILESTONES[t.milestone];
   if (next && t.size >= next[0]) {
     t.milestone++;
     logEvent(state, 'good', `The town has grown into ${next[1]}. More homes and businesses mean more electricity demand: plan capacity ahead of the evening peak.`, { learn: 'merit-order' });
   }
+}
+
+// ---------------------------------------------------------------- the city takes land
+// As the town grows past a small city it spreads onto the land around it: every step of growth it
+// annexes the unowned parcel nearest its centre (homes, shops, schools), and the remaining land next
+// to town gets dearer. Firms compete with the city for the best-connected land.
+
+export const ANNEX_FROM = 0.62;
+export const ANNEX_STEP = 0.11;
+
+function townCentre(state: GameState): { x: number; y: number } {
+  const town = state.parcels.filter((p) => p.owner === -2);
+  if (!town.length) return { x: state.map.w / 2, y: state.map.h / 2 };
+  return { x: town.reduce((a, p) => a + p.x0 + p.size / 2, 0) / town.length, y: town.reduce((a, p) => a + p.y0 + p.size / 2, 0) / town.length };
+}
+
+function nextToTown(state: GameState, px: number, py: number): boolean {
+  return state.parcels.some((q) => q.owner === -2 && Math.abs(q.px - px) + Math.abs(q.py - py) === 1);
+}
+
+export function annexIfGrown(state: GameState): void {
+  const t = state.town;
+  if (!t) return;
+  const want = Math.max(0, Math.floor((t.size - ANNEX_FROM) / ANNEX_STEP) + (t.size >= ANNEX_FROM ? 1 : 0));
+  const have = state.flags['town:annexed'] ?? 0;
+  if (want <= have) return;
+  const c = townCentre(state);
+  const options = state.parcels.filter((p) => p.owner === -1 && !p.auction && p.type !== 'river' && nextToTown(state, p.px, p.py));
+  state.flags['town:annexed'] = have + 1;
+  if (!options.length) return;
+  options.sort((a, b) => Math.hypot(a.x0 - c.x, a.y0 - c.y) + hash2(a.px, a.py, 5) * 3 - (Math.hypot(b.x0 - c.x, b.y0 - c.y) + hash2(b.px, b.py, 5) * 3));
+  const p = options[0]!;
+  p.owner = -2;
+  state.flags[`town:annex:${p.id}`] = Math.round(t.size * 1000);
+  const m = state.map;
+  for (let dy = 0; dy < p.size; dy++)
+    for (let dx = 0; dx < p.size; dx++) {
+      const i = (p.y0 + dy) * m.w + p.x0 + dx;
+      if (m.tile[i] === Tile.Land || m.tile[i] === Tile.Rocks) m.tile[i] = Tile.Town;
+      else if (m.tile[i] === Tile.Trees && hash2(p.x0 + dx, p.y0 + dy, 9) < 0.6) m.tile[i] = Tile.Town;
+    }
+  // Land next to the growing city gets dearer.
+  for (const q of state.parcels) if (q.owner === -1 && nextToTown(state, q.px, q.py)) q.price = Math.round(q.price * 1.12);
+  state.flags['rev'] = (state.flags['rev'] ?? 0) + 1;
+  touch(state);
+  logEvent(state, 'event', `The city is spreading: it has zoned parcel ${String.fromCharCode(65 + p.px)}${p.py + 1} for new homes and shops. Land next to town is scarcer and dearer now.`, { x: p.x0 + 3, y: p.y0 + 3 });
 }

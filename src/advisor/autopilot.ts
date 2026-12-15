@@ -90,11 +90,12 @@ export function autopilotTurn(game: Game): AutoStep[] {
       ok = r.ok;
       msg = r.msg || `Funded ${money(a.amount)} of town projects.`;
     } else {
-      const r = runActions(game, [a])[0];
+      const r = runActions(game, [a], undefined, { live: true })[0];
       ok = r?.ok ?? false;
       msg = r?.msg ?? '';
     }
     steps.push({ day, ok, text: `${ok ? '' : 'Tried: '}${msg || 'done'} (because ${p.why})` });
+    if (ok) game.toast('info', `Chief of Staff: ${p.why.charAt(0).toUpperCase()}${p.why.slice(1)}.`);
   }
   return steps;
 }

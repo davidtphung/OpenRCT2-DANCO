@@ -88,6 +88,11 @@ let pilotOn = (() => {
 })();
 let lastAiPlan = 0;
 
+/** Whether the Chief of Staff is playing the game (for the top-bar badge). */
+export function isAutopilotOn(): boolean {
+  return pilotOn;
+}
+
 const AUTOPILOT_PROMPT = (cash: string) =>
   `AUTOPILOT TURN. You are running the company on autopilot for the CEO. Pick the 1 to 3 actions that most increase victory points over the next year while keeping at least ${cash} in cash. Prefer: land with a big grid allotment, a substation on every parcel, data halls with matching cooling, the best-NPV projects, research when the lab is idle, town services when opinion is low. One short sentence of reasoning, then the ACTIONS line.`;
 
@@ -135,7 +140,7 @@ export function AskAdvisor(props: { state: GameState; game: Game; onOpen: (id: s
           add(autopilotTurn(props.game));
           return;
         }
-        const res = runActions(props.game, split.actions, props.onOpen);
+        const res = runActions(props.game, split.actions, props.onOpen, { live: true });
         add(res.map((x, i) => ({ day, ok: x.ok, text: `${x.ok ? '' : 'Tried: '}${x.msg || describeAction(split.actions[i]!)}${i === 0 && split.text ? ` (AI: ${split.text.slice(0, 140)})` : ''}` })));
       });
       return;
@@ -229,6 +234,7 @@ export function AskAdvisor(props: { state: GameState; game: Game; onOpen: (id: s
             onChange={(e) => {
               pilotOn = (e.target as HTMLInputElement).checked;
               setPilot(pilotOn);
+              window.dispatchEvent(new Event('plt-track'));
               lastTurn.current = -1;
               if (pilotOn && props.game.speed === 0) props.game.setSpeed(2);
               try {

@@ -395,3 +395,7 @@ button.chip:hover { border-color: var(--accent); }
 .autopilot.on { border-color: #9fb3ee; background: var(--accent-soft); }
 .autolog { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.82em; max-height: 150px; overflow-y: auto; }
 .autolog li { margin: 2px 0; }
+
+.chip.pilot-chip { border-color: #9fb3ee; background: var(--accent-soft); }
+.chip.pilot-chip .v { color: var(--accent); font-weight: 800; letter-spacing: 0.06em; animation: pilot-pulse 1.8s ease-in-out infinite; }
+@keyframes pilot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }

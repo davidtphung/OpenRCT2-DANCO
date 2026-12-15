@@ -115,3 +115,18 @@ describe('town services', () => {
     expect(s.town!.size - t0).toBeGreaterThan(plain.town!.size - p0);
   });
 });
+
+describe('the city competes for land', () => {
+  it('annexes the nearest free parcel as it grows and land next to town gets dearer', () => {
+    const s = start();
+    const before = s.parcels.filter((p) => p.owner === -2).length;
+    const free = s.parcels.filter((p) => p.owner === -1).length;
+    s.town!.size = 0.9;
+    stepTicks(s, 24 * 2);
+    const after = s.parcels.filter((p) => p.owner === -2).length;
+    expect(after).toBeGreaterThan(before);
+    expect(s.parcels.filter((p) => p.owner === -1).length).toBeLessThan(free);
+    expect(s.flags['town:annexed']).toBeGreaterThan(0);
+    expect(s.events.length + s.log.length).toBeGreaterThan(0);
+  });
+});

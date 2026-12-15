@@ -14,9 +14,20 @@ export function TimelapseControls(props: { canvas: RefObject<HTMLCanvasElement |
   const [, force] = useState(0);
   const [dialog, setDialog] = useState(false);
   useEffect(() => {
+    recorder.onChange = () => force((n) => n + 1);
+    return () => {
+      recorder.onChange = null;
+    };
+  }, []);
+  useEffect(() => {
     recorder.onTick(props.canvas.current, props.tick, props.date, props.caption);
-    if (recorder.recording && props.tick % 24 === 0) force((n) => n + 1);
-  }, [props.tick]);
+  });
+  // Keep recording while paused: a frame a second of whatever is on screen.
+  useEffect(() => {
+    if (!recorder.recording) return;
+    const id = window.setInterval(() => recorder.onTick(props.canvas.current, props.tick, props.date, props.caption), 1000);
+    return () => window.clearInterval(id);
+  }, [recorder.recording, props.tick]);
 
   const toggle = () => {
     if (recorder.recording) {

@@ -205,15 +205,28 @@ export function splitAiActions(answer: string): { text: string; actions: AgentAc
   return { text: answer.slice(0, m.index).trim(), actions };
 }
 
+/** When true, orders play out on screen: sounds, effects, toasts and the camera flies to each project. */
+let liveMode = false;
+
 function build(game: Game, type: string, parcel?: number): string {
   const spot = findSpot(game.state, type, parcel);
   if (!spot) return game.state.parcels.some((p) => p.owner === 0) ? `No free spot for a ${bdef(type).name} on your land (it must touch a road or your buildings).` : 'Buy land first.';
-  const r = game.exec({ t: 'build', firm: 0, type, x: spot.x, y: spot.y }, true);
+  if (liveMode) game.renderer?.centerOn(spot.x + bdef(type).w / 2, spot.y + bdef(type).h / 2);
+  const r = game.exec({ t: 'build', firm: 0, type, x: spot.x, y: spot.y }, !liveMode);
   return r.msg || (r.ok ? `${bdef(type).name} placed.` : 'Could not build.');
 }
 
 /** Runs actions through normal game commands. Returns one line per action. */
-export function runActions(game: Game, actions: AgentAction[], openWin?: (id: string) => void): { ok: boolean; msg: string }[] {
+export function runActions(game: Game, actions: AgentAction[], openWin?: (id: string) => void, opts?: { live?: boolean }): { ok: boolean; msg: string }[] {
+  liveMode = !!opts?.live;
+  try {
+    return runActionsInner(game, actions, openWin);
+  } finally {
+    liveMode = false;
+  }
+}
+
+function runActionsInner(game: Game, actions: AgentAction[], openWin?: (id: string) => void): { ok: boolean; msg: string }[] {
   const res: { ok: boolean; msg: string }[] = [];
   const add = (ok: boolean, msg: string) => res.push({ ok, msg });
   for (const a of actions) {
@@ -225,7 +238,7 @@ export function runActions(game: Game, actions: AgentAction[], openWin?: (id: st
           add(false, 'No affordable parcel with a good grid allotment right now.');
           break;
         }
-        const r = game.exec({ t: 'bid', firm: 0, parcel: p.id, amount: minBid(p) }, true);
+        const r = game.exec({ t: 'bid', firm: 0, parcel: p.id, amount: minBid(p) }, !liveMode);
         add(r.ok, r.msg || `Bid ${money(minBid(p))} on parcel #${p.id} (${p.gridMW} MW allotment).`);
         if (r.ok && game.renderer) game.renderer.centerOn(p.x0 + PARCEL_SIZE / 2, p.y0 + PARCEL_SIZE / 2);
         break;

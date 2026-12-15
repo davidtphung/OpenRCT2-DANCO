@@ -10,7 +10,7 @@ import { BState, Tile, bdef, dayOf, hash2, region as regionOf, solarFactor, town
 import { TOKEN_PIPS } from '../sim';
 import { FUEL_COLOR, HH, HW, TH, TW, ramp, rgba, screenToWorld, shade, tileToWorld, worldToTile, type Camera } from './iso';
 import { buildingSprite, scenerySprite, WIND_HUB, WIND_TOWERS } from './sprites';
-import { carsNow, type Car } from './traffic';
+import { carsNow, crossingsNow, lightFor, streetName, type Car, type Crossing } from './traffic';
 import { grainTexture, type Grain } from './textures';
 
 export type OverlayId = 'none' | 'power' | 'heat' | 'pollution' | 'landValue' | 'water' | 'solar' | 'wind';
@@ -73,6 +73,8 @@ const RESOURCE_COLOR: Record<string, string> = {
   helium: '#d06aa0',
   rareEarths: '#8a6fb0',
 };
+
+type Light2 = 'G' | 'A' | 'R';
 
 export class Renderer {
   cam: Camera = { x: 0, y: 1040, zoom: 0.8 };
@@ -406,6 +408,7 @@ export class Renderer {
 
     if (this.overlay !== 'none') this.drawOverlay(state, minX, maxX, minY, maxY);
     this.drawParcels(state, now);
+    this.drawRoadMarkings(state, minX, maxX, minY, maxY);
     this.drawObjects(state, now, minX, maxX, minY, maxY);
     this.drawCursor(state);
     this.drawEffects(state);
@@ -574,6 +577,13 @@ export class Renderer {
       if (x < minX || x > maxX || y < minY || y > maxY) continue;
       objs.push({ depth: x + y + 0.8, kind: 200, a: i, b: 0, ref: null });
     }
+    // traffic signals: one pole per approach, sorted with everything else
+    const xs = crossingsNow(state);
+    for (let i = 0; i < xs.length; i++) {
+      const c = xs[i]!;
+      if (c.x < minX - 1 || c.x > maxX + 1 || c.y < minY - 1 || c.y > maxY + 1) continue;
+      for (let k = 0; k < 4; k++) objs.push({ depth: c.x + c.y + (k === 3 ? 2.2 : k === 0 ? 0.9 : k === 1 ? 1.1 : 0) + 0.05, kind: 400, a: i, b: k, ref: null });
+    }
     carsNow(state, now, this.cars);
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i]!;
@@ -590,6 +600,8 @@ export class Renderer {
         this.drawTruck(state, o.a);
       } else if (o.kind === 300) {
         this.drawCar(this.cars[o.a]!, state);
+      } else if (o.kind === 400) {
+        this.drawSignal(state, xs[o.a]!, o.b, now);
       } else {
         const h = hash2(o.a, o.b, 11);
         let kind: string;
@@ -600,7 +612,10 @@ export class Renderer {
           // its rank (distance from the centre, with a little jitter); past full size it densifies.
           const tc = this.townCentre(state);
           const dist = Math.hypot(o.a - tc.x, o.b - tc.y) / tc.r;
-          const rank = Math.min(1, dist * 0.85 + hash2(o.a, o.b, 29) * 0.2);
+          const pid = state.map.parcel[o.b * state.map.w + o.a] ?? -1;
+          const zoned = pid >= 0 ? state.flags[`town:annex:${pid}`] : undefined;
+          // Land the city annexed fills in over the next stretch of growth after it was zoned.
+          const rank = zoned !== undefined ? zoned / 1000 + 0.02 + hash2(o.a, o.b, 29) * 0.12 : Math.min(1, dist * 0.85 + hash2(o.a, o.b, 29) * 0.2);
           const size = townSize(state);
           if (rank > size) continue;
           const dense = Math.max(0, size - 1) / 0.6;
@@ -851,6 +866,15 @@ export class Renderer {
     quad(ax * (c.alongX ? 0.55 : 0.8), ay * (c.alongX ? 0.8 : 0.55), 3.6);
     ctx.fill();
     const hr = state.tick % 24;
+    if (c.braking || hr >= 19 || hr < 6) {
+      const bx = c.alongX ? c.x - c.sign * L : c.x;
+      const by = c.alongX ? c.y : c.y - c.sign * L;
+      const [rx, ry] = tileToWorld(bx, by);
+      ctx.fillStyle = c.braking ? 'rgba(255,40,40,0.95)' : 'rgba(200,30,30,0.7)';
+      ctx.beginPath();
+      ctx.arc(rx, ry - 1.5, c.braking ? 1.3 : 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (hr >= 19 || hr < 6) {
       const fx = c.alongX ? c.x + c.sign * L : c.x;
       const fy = c.alongX ? c.y : c.y + c.sign * L;
@@ -859,6 +883,110 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(hx, hy - 1.5, 1.4, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  /** Stop lines and zebra crossings on every approach to a signalled crossing. */
+  private drawRoadMarkings(state: GameState, minX: number, maxX: number, minY: number, maxY: number): void {
+    if (this.cam.zoom < 0.55) return;
+    const ctx = this.ctx;
+    const quad = (pts: [number, number][], fill: string) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      const [x0, y0] = tileToWorld(pts[0]![0], pts[0]![1]);
+      ctx.moveTo(x0, y0);
+      for (let k = 1; k < pts.length; k++) {
+        const [x, y] = tileToWorld(pts[k]![0], pts[k]![1]);
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+    const stripe = 'rgba(245,245,240,0.92)';
+    for (const c of crossingsNow(state)) {
+      if (c.x < minX - 1 || c.x > maxX + 1 || c.y < minY - 1 || c.y > maxY + 1) continue;
+      const { x, y } = c;
+      // stop lines (right-hand lanes)
+      quad([[x - 0.17, y + 0.52], [x - 0.12, y + 0.52], [x - 0.12, y + 0.97], [x - 0.17, y + 0.97]], stripe);
+      quad([[x + 1.12, y + 0.03], [x + 1.17, y + 0.03], [x + 1.17, y + 0.48], [x + 1.12, y + 0.48]], stripe);
+      quad([[x + 0.03, y - 0.17], [x + 0.48, y - 0.17], [x + 0.48, y - 0.12], [x + 0.03, y - 0.12]], stripe);
+      quad([[x + 0.52, y + 1.12], [x + 0.97, y + 1.12], [x + 0.97, y + 1.17], [x + 0.52, y + 1.17]], stripe);
+      // zebra crossings just inside each edge of the crossing
+      for (let k = 0; k < 5; k++) {
+        const a = 0.06 + k * 0.18;
+        quad([[x + 0.02, y + a], [x + 0.12, y + a], [x + 0.12, y + a + 0.1], [x + 0.02, y + a + 0.1]], stripe);
+        quad([[x + 0.88, y + a], [x + 0.98, y + a], [x + 0.98, y + a + 0.1], [x + 0.88, y + a + 0.1]], stripe);
+        quad([[x + a, y + 0.02], [x + a + 0.1, y + 0.02], [x + a + 0.1, y + 0.12], [x + a, y + 0.12]], stripe);
+        quad([[x + a, y + 0.88], [x + a + 0.1, y + 0.88], [x + a + 0.1, y + 0.98], [x + a, y + 0.98]], stripe);
+      }
+    }
+  }
+
+  /** A traffic signal on the corner where an approach stops; one pole also carries the street sign. */
+  private drawSignal(state: GameState, c: Crossing, corner: number, now: number): void {
+    const ctx = this.ctx;
+    // corner 0: along-x eastbound approach, 1: westbound, 2: along-y southbound, 3: northbound
+    const spots: [number, number, boolean][] = [
+      [c.x - 0.22, c.y + 1.12, true],
+      [c.x + 1.22, c.y - 0.12, true],
+      [c.x - 0.12, c.y - 0.22, false],
+      [c.x + 1.12, c.y + 1.22, false],
+    ];
+    const [tx, ty, alongX] = spots[corner]!;
+    const [wx, wy] = tileToWorld(tx, ty);
+    const light = lightFor(c, alongX, now);
+    const hPole = 15;
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(wx + 1.5, wy + 0.5, 2.2, 1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3c4148';
+    ctx.fillRect(wx - 0.6, wy - hPole, 1.2, hPole);
+    // signal head with three lamps
+    const hx = wx - 1.8;
+    const hy = wy - hPole - 7.5;
+    ctx.fillStyle = '#20242a';
+    ctx.fillRect(hx, hy, 3.6, 8.4);
+    const lamps: [Light2, string, number][] = [
+      ['R', '#ff3b30', hy + 1.5],
+      ['A', '#ffb020', hy + 4.2],
+      ['G', '#2bd66b', hy + 6.9],
+    ];
+    const night = state.tick % 24 >= 19 || state.tick % 24 < 6;
+    for (const [l, col, ly] of lamps) {
+      const on = light === l;
+      ctx.fillStyle = on ? col : 'rgba(255,255,255,0.12)';
+      ctx.beginPath();
+      ctx.arc(hx + 1.8, ly, 1.05, 0, Math.PI * 2);
+      ctx.fill();
+      if (on && (night || this.cam.zoom > 1.2)) {
+        ctx.fillStyle = col.replace(')', ',0.25)').replace('#', '#');
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.arc(hx + 1.8, ly, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+    // street name sign on the first pole of each crossing
+    if (corner === 0 && this.cam.zoom > 0.9) {
+      const name = streetName(true, c.y);
+      ctx.font = '600 3.4px system-ui, sans-serif';
+      const w = ctx.measureText(name).width + 3;
+      ctx.fillStyle = '#1c6b3a';
+      ctx.fillRect(wx + 1, wy - hPole + 1, w, 4.4);
+      ctx.strokeStyle = '#e8f2ea';
+      ctx.lineWidth = 0.4;
+      ctx.strokeRect(wx + 1.2, wy - hPole + 1.2, w - 0.4, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.fillText(name, wx + 2.5, wy - hPole + 4.4);
+      const cross = streetName(false, c.x);
+      const w2 = ctx.measureText(cross).width + 3;
+      ctx.fillStyle = '#1c6b3a';
+      ctx.fillRect(wx - w2 - 1, wy - hPole + 6, w2, 4.4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(cross, wx - w2 + 0.5, wy - hPole + 9.4);
     }
   }
 
