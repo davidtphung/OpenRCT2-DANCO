@@ -42,5 +42,7 @@ describe('autopilot', () => {
     expect(f.techs.length + (f.researching ? 1 : 0)).toBeGreaterThan(0);
     expect(f.cash).toBeGreaterThan(-50e6);
     expect(log.length).toBeGreaterThan(5);
+    // One substation per parcel is enough to connect it: never pile them onto one parcel.
+    for (const p of s.parcels.filter((x) => x.owner === 0)) expect(mine.filter((b) => b.type === 'substation' && b.parcel === p.id).length).toBeLessThanOrEqual(2);
   });
 });

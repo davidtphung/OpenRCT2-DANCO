@@ -10,7 +10,7 @@ import { findBuildingType, money } from './chief';
 
 export type AgentAction =
   | { do: 'buy_land'; parcel?: number }
-  | { do: 'build'; type: string; count?: number }
+  | { do: 'build'; type: string; count?: number; parcel?: number }
   | { do: 'data_center'; size?: 'air' | 'liquid' | 'gpu' }
   | { do: 'research'; tech: string }
   | { do: 'speed'; speed: 0 | 1 | 2 | 3 }
@@ -56,8 +56,8 @@ export function bestParcel(s: GameState): Parcel | undefined {
 }
 
 /** First legal spot for `type` on any of the player's parcels, preferring parcels that already have a substation. */
-export function findSpot(s: GameState, type: string): { x: number; y: number } | null {
-  const mine = s.parcels.filter((p) => p.owner === 0);
+export function findSpot(s: GameState, type: string, parcelId?: number): { x: number; y: number } | null {
+  const mine = s.parcels.filter((p) => p.owner === 0 && (parcelId === undefined || p.id === parcelId));
   const withSub = (p: Parcel) => s.buildings.some((b) => b.firm === 0 && b.parcel === p.id && b.type === 'substation');
   mine.sort((a, b) => Number(withSub(b)) - Number(withSub(a)));
   for (const p of mine)
@@ -187,8 +187,8 @@ export function splitAiActions(answer: string): { text: string; actions: AgentAc
   return { text: answer.slice(0, m.index).trim(), actions };
 }
 
-function build(game: Game, type: string): string {
-  const spot = findSpot(game.state, type);
+function build(game: Game, type: string, parcel?: number): string {
+  const spot = findSpot(game.state, type, parcel);
   if (!spot) return game.state.parcels.some((p) => p.owner === 0) ? `No free spot for a ${bdef(type).name} on your land (it must touch a road or your buildings).` : 'Buy land first.';
   const r = game.exec({ t: 'build', firm: 0, type, x: spot.x, y: spot.y }, true);
   return r.msg || (r.ok ? `${bdef(type).name} placed.` : 'Could not build.');
@@ -214,7 +214,7 @@ export function runActions(game: Game, actions: AgentAction[], openWin?: (id: st
       }
       case 'build':
         for (let i = 0; i < (a.count ?? 1); i++) {
-          const msg = build(game, a.type);
+          const msg = build(game, a.type, a.parcel);
           add(!/^No |first|Not |cannot|Could not/i.test(msg), msg);
         }
         break;

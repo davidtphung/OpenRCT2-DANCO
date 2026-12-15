@@ -42,7 +42,7 @@ export function planNext(s: GameState): { why: string; action: AgentAction | { d
     return out.slice(0, 2);
   }
   const unconnected = parcels.find((p) => !mine.some((b) => b.parcel === p.id && b.type === 'substation'));
-  if (unconnected && can('substation') && spare > 6e6) out.push({ why: `parcel #${unconnected.id} has no substation`, action: { do: 'build', type: 'substation', count: 1 } });
+  if (unconnected && findSpot(s, 'substation', unconnected.id) && spare > 6e6) out.push({ why: `parcel #${unconnected.id} has no substation`, action: { do: 'build', type: 'substation', count: 1, parcel: unconnected.id } });
   // 3. Keep the halls cool and powered.
   if (f.dcTripped || f.live.coolShort > 0.01) {
     if (can('cool_dry') && spare > 9e6) out.push({ why: 'the halls need more cooling', action: { do: 'build', type: 'cool_dry', count: 1 } });
