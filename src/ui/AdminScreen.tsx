@@ -63,7 +63,54 @@ export function AdminScreen(props: { onExit: () => void }) {
   const [days, setDays] = useState(30);
   const [rows, setRows] = useState<EventRow[] | null>(null);
   const [error, setError] = useState('');
+  // Two factors: an admin email (signed in with its emailed code) and that admin's own passphrase.
+  const [gate, setGate] = useState<'checking' | 'denied' | 'nopass' | 'locked' | 'open'>('checking');
+  const [phrase, setPhrase] = useState('');
+  const [gateMsg, setGateMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const checkGate = async () => {
+    try {
+      const client = await getSupabaseClient(readEnv());
+      const { data, error: e } = await client.rpc('admin_status');
+      if (e) throw e;
+      const st = (data ?? {}) as { admin?: boolean; unlocked?: boolean; hasPassphrase?: boolean };
+      setGate(!st.admin ? 'denied' : st.unlocked ? 'open' : st.hasPassphrase ? 'locked' : 'nopass');
+    } catch {
+      setGate('denied');
+    }
+  };
   useEffect(() => {
+    void checkGate();
+  }, []);
+  const unlock = async () => {
+    if (!phrase) return;
+    setBusy(true);
+    setGateMsg('');
+    try {
+      const client = await getSupabaseClient(readEnv());
+      const { data, error: e } = await client.rpc('admin_unlock', { passphrase: phrase });
+      if (e) throw e;
+      if (data === true) {
+        setPhrase('');
+        setGate('open');
+      } else setGateMsg('That passphrase is not right.');
+    } catch (e) {
+      setGateMsg(e instanceof Error ? e.message : 'Could not check the passphrase.');
+    }
+    setBusy(false);
+  };
+  const lock = async () => {
+    try {
+      const client = await getSupabaseClient(readEnv());
+      await client.rpc('admin_lock');
+    } catch {
+      // already locked
+    }
+    setRows(null);
+    setGate('locked');
+  };
+  useEffect(() => {
+    if (gate !== 'open') return;
     let live = true;
     setRows(null);
     setError('');
@@ -91,7 +138,41 @@ export function AdminScreen(props: { onExit: () => void }) {
     return () => {
       live = false;
     };
-  }, [days]);
+  }, [days, gate]);
+
+  if (gate !== 'open')
+    return (
+      <main class="page admin" data-testid="admin">
+        <div class="card admin-gate" data-testid="admin-gate">
+          <h1 style={{ margin: '0 0 6px' }}>Game metrics</h1>
+          {gate === 'checking' && <p class="dim">Checking your account…</p>}
+          {gate === 'denied' && <p>Not authorized: this page is for admin accounts. Sign in with an admin email first.</p>}
+          {gate === 'nopass' && <p>This admin account has no passphrase yet. Ask the owner to set one in the database.</p>}
+          {gate === 'locked' && (
+            <form
+              class="col"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void unlock();
+              }}
+            >
+              <label for="admin-pass">
+                <b>Admin passphrase</b>
+                <div class="dim">Your own passphrase, on top of the email code. It unlocks the dashboard for 8 hours.</div>
+              </label>
+              <input id="admin-pass" type="password" autoComplete="current-password" value={phrase} onInput={(e) => setPhrase((e.target as HTMLInputElement).value)} data-testid="admin-pass" />
+              <button class="btn primary" type="submit" disabled={busy || !phrase} data-testid="admin-unlock">
+                {busy ? 'Checking…' : 'Unlock'}
+              </button>
+              {gateMsg && <div class="neg">{gateMsg}</div>}
+            </form>
+          )}
+          <button class="btn small" style={{ marginTop: '10px' }} onClick={props.onExit}>
+            Back to the game
+          </button>
+        </div>
+      </main>
+    );
 
   const m: Metrics | null = rows ? computeMetrics(rows) : null;
   const csv = () => {
@@ -117,6 +198,9 @@ export function AdminScreen(props: { onExit: () => void }) {
           ))}
           <button class="btn small" onClick={csv} disabled={!rows?.length}>
             Export CSV
+          </button>
+          <button class="btn small" onClick={() => void lock()} data-testid="admin-lock">
+            Lock
           </button>
           <button class="btn small" onClick={props.onExit}>
             Back to the game
