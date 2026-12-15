@@ -78,6 +78,35 @@ export function App() {
     })();
   }, []);
 
+  // While the sign-in screen is up, notice a sign-in finished elsewhere: the emailed link opens the
+  // game in a new tab, and the session it creates is shared through this browser's storage.
+  useEffect(() => {
+    if (phase !== 'login') return;
+    let done = false;
+    const check = async () => {
+      if (done) return;
+      const u = await auth.currentUser().catch(() => null);
+      if (u && !u.isGuest && !done) {
+        done = true;
+        await enter(u);
+      }
+    };
+    const unsub = auth.onAuthChange((u) => {
+      if (u && !u.isGuest) void check();
+    });
+    const onFocus = () => void check();
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    const timer = window.setInterval(onFocus, 3000);
+    return () => {
+      done = true;
+      unsub();
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+      window.clearInterval(timer);
+    };
+  }, [phase]);
+
   const persist = async (kind: 'auto' | 'manual') => {
     const g = gameRef.current;
     if (!g || !user) return;
