@@ -5,6 +5,15 @@ works, what is reduced or stubbed, and how to run it.
 
 ## [0.1.0] - 2026-12-15
 
+### Deployment, installable app, desktop shell, soundtrack
+- Live on GitHub Pages at https://sere.davidtphung.com/OpenRCT2-DANCO/ (static build from the `gh-pages` branch; verified that the page, script and stylesheet are served).
+- Works: web app manifest, icons and a service worker; after one visit the game installs and plays offline (covered by a Playwright test). Fixed during testing: cached scripts were not matched offline because of a `Vary` header.
+- Works: optional generative soundtrack synthesised in the browser.
+- Works on Linux only: Electron desktop shell (`desktop/`), smoke-tested under a virtual display.
+- Unverified: the macOS `.dmg` workflow (`.github/workflows/mac-app.yml`). It has not run; the app is unsigned and not notarized.
+- Blocked: Vercel project creation (403 from the connector), so the `/api/market` backend is not deployed. `poweredlandtycoon.com` still shows a registrar parking page; DNS has to be changed by the domain owner.
+- Docs: `docs/ARCHITECTURE.md` scores the engine against ten RCT-derived principles and lists the next milestone (peep entities with needs and thoughts).
+
 First playable release. How to run: `npm install && npm run dev`. How to check:
 `npm run check` (435 unit tests) and `npm run e2e` (browser smoke test).
 

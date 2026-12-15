@@ -16,6 +16,14 @@ Screenshots are from a sandbox run with extra cash. There are no animated GIFs
 yet (the build sandbox had no encoder); `node scripts/capture.mjs` regenerates
 the images.
 
+## Play it now
+
+**Live:** https://sere.davidtphung.com/OpenRCT2-DANCO/ (GitHub Pages; `https://davidtphung.github.io/OpenRCT2-DANCO/` redirects there).
+
+- **Install as an app.** In Chrome or Edge use the install icon in the address bar; in Safari on a Mac use File, Add to Dock. After the first visit it launches in its own window and plays with no network.
+- **Mac download.** A `.dmg` is built by a GitHub Actions workflow when a `v*` tag is pushed and attached to the repository's Releases page. See `desktop/README.md`: it is unsigned, and no build has been verified on a Mac yet.
+- **Sound.** Synthesised effects, plus an optional generative soundtrack (the ♪ button in the top bar).
+
 > Educational simulation. Not financial advice. Every number in `/data` is
 > illustrative seed data unless the game tags it LIVE (see `docs/DATA_SOURCES.md`).
 
@@ -71,7 +79,9 @@ redo. Window keys are listed under System.
 | M7 login and saves | Works in demo mode; Supabase path unverified | Passwordless code and magic link, IndexedDB saves, autosave, slots, migrations, export/import, sync with conflict prompt. Never run against a real Supabase project or email service. Sync does not propagate deletions |
 | M8 education | Works | 60-entry codex with every claim sourced or flagged simplified; source URLs were not link-checked. Post-game report, three classroom labs, shareable seed links, print stylesheet |
 | M9 mining, factories, quantum | Reduced | Mines, gas wells, five factories and quantum labs run and are tested, but have had far less balancing and no dedicated UI beyond the Operations window. Freight (rail, port, pipeline) is not modelled |
-| M10 polish, performance, deploy | Partly | 1000+ buildings step in well under a millisecond per tick; map frame time about 9 ms in headless Chromium. Tutorial covers the first seven steps. No music. Agents are trucks only: workers and tenants are not drawn |
+| M10 polish, performance, deploy | Partly | 1000+ buildings step in well under a millisecond per tick; map frame time about 9 ms in headless Chromium. Tutorial covers the first seven steps. Installable and playable offline. A short generative soundtrack, no composed music. Agents are trucks only: workers and tenants are not drawn |
+
+The engine is measured against ten RollerCoaster-Tycoon-derived architecture principles in `docs/ARCHITECTURE.md`; three are not started (stacked tile elements, a peep system with needs and thoughts, a plugin API).
 
 Other known gaps: no camera rotation; rivals' sites cannot be inspected in
 detail; transactional email is behind a flag and has never sent a message;
@@ -109,13 +119,11 @@ the leaderboard accepts.
 
 ## Deploying
 
-Two ways to put it online. Neither has been switched on yet: both need a setting
-only the repository owner can change.
+GitHub Pages is live (it switched on when the `gh-pages` branch was pushed). The
+Vercel route adds the market backend and needs the owner to create the project.
 
-**GitHub Pages (static, no backend).** A production build is already on the
-`gh-pages` branch. In the repository: Settings, Pages, Source "Deploy from a
-branch", branch `gh-pages`, folder `/ (root)`, Save. The site appears at
-`https://davidtphung.github.io/OpenRCT2-DANCO/`. Without the backend the game
+**GitHub Pages (static, no backend).** A production build is on the `gh-pages`
+branch and served from it. Without the backend the game
 uses seed data and labels it OFFLINE (simulated). To refresh the branch after
 changes, rebuild and replace its contents with `dist/` plus an empty `.nojekyll`.
 
@@ -135,6 +143,7 @@ the records Vercel displays for the project.
 | | |
 |---|---|
 | `docs/AUDIT.md` | What was in the fork and why this is a new web game |
+| `docs/ARCHITECTURE.md` | Text diagram and a done / partial / not-started table against ten architecture principles |
 | `docs/DESIGN.md` | Thesis, first principles, systems loops, MDA breakdown, life cycle and supply chain |
 | `docs/ROADMAP.md` | Milestones and their acceptance tests |
 | `docs/ART.md` | Art and audio style guide |

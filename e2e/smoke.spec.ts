@@ -113,3 +113,21 @@ test('the market API answers and labels simulated data', async ({ request }) => 
   expect(typeof dp.source).toBe('string');
   expect(dp.isLive).toBe(false);
 });
+
+test('installable and playable offline after the first visit', async ({ page, context }) => {
+  await page.goto('/');
+  await expect(page.locator('#email')).toBeVisible();
+  const manifest = await page.locator('link[rel=manifest]').getAttribute('href');
+  expect(manifest).toContain('manifest.webmanifest');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.waitForTimeout(1500);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#email')).toBeVisible();
+  // A whole game can be started with no network: market data falls back to seed values.
+  await page.getByRole('button', { name: 'Play as guest' }).click();
+  await page.getByTestId('menu-new').click();
+  await page.getByTestId('start-game').click();
+  await expect(page.locator('canvas.map')).toBeVisible();
+  await context.setOffline(false);
+});

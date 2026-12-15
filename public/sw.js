@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Service worker: makes the game installable and playable offline.
+// - The page itself is fetched from the network first (so updates arrive), falling back to cache.
+// - Hashed assets are served from cache once fetched.
+// - /api/ requests are never cached here: the game already falls back to seed data when offline.
+const CACHE = 'powered-land-v2';
+const SHELL = ['./', './index.html', './favicon.svg', './manifest.webmanifest', './icons/icon-192.png'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(SHELL))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || url.pathname.includes('/api/')) return;
+  const isPage = req.mode === 'navigate' || url.pathname.endsWith('/index.html');
+  if (isPage) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put('./index.html', copy));
+          return res;
+        })
+        .catch(() => caches.match('./index.html', { ignoreVary: true }).then((hit) => hit || Response.error())),
+    );
+    return;
+  }
+  event.respondWith(
+    // ignoreVary: scripts are requested with an Origin header, the precache copy without one.
+    caches.match(req, { ignoreVary: true }).then(
+      (hit) =>
+        hit ||
+        fetch(req).then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        }),
+    ),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || data.type !== 'precache' || !Array.isArray(data.urls)) return;
+  event.waitUntil(
+    caches.open(CACHE).then((cache) =>
+      Promise.all(
+        data.urls
+          .filter((u) => typeof u === 'string' && u.startsWith(self.location.origin))
+          .map((u) => cache.add(u).catch(() => undefined)),
+      ),
+    ),
+  );
+});

@@ -1,0 +1,35 @@
+{
+  "name": "powered-land-tycoon-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Desktop wrapper for Powered Land Tycoon",
+  "author": "Powered Land Tycoon contributors",
+  "license": "GPL-3.0-or-later",
+  "main": "main.cjs",
+  "scripts": {
+    "sync": "node -e \"const fs=require('fs');fs.rmSync('app',{recursive:true,force:true});fs.cpSync('../dist','app',{recursive:true})\"",
+    "start": "npm run sync && electron .",
+    "smoke": "npm run sync && electron . --smoke --no-sandbox",
+    "dist:mac": "npm run sync && electron-builder --mac dmg --publish never"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.poweredlandtycoon.app",
+    "productName": "Powered Land Tycoon",
+    "copyright": "GPL-3.0-or-later",
+    "files": ["main.cjs", "app/**"],
+    "directories": { "output": "release", "buildResources": "build" },
+    "mac": {
+      "category": "public.app-category.simulation-games",
+      "icon": "build/icon.png",
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "dmg": { "title": "Powered Land Tycoon", "artifactName": "Powered-Land-Tycoon-${version}-${arch}.dmg" }
+  }
+}

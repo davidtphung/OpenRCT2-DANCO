@@ -37,7 +37,7 @@ import { Renderer, type OverlayId } from '../render/renderer';
 import { FUEL_COLOR, FUEL_LABEL } from '../render/iso';
 import { buildingIcon } from '../render/sprites';
 import { SPEED_LABEL, type Game, type Speed, type Tool } from '../game/controller';
-import { isMuted, setMuted, sfx } from '../game/audio';
+import { isMusicOn, isMuted, setMusic, setMuted, sfx } from '../game/audio';
 import { money, mw, pct } from './fmt';
 import { Meter, Term, useTick } from './widgets';
 import { WINDOWS, type WinId, GameWindows } from './windows';
@@ -424,6 +424,19 @@ export function GameScreen(props: { game: Game; onMenu: () => void; onReport: ()
           </select>
           <button class="btn small" aria-pressed={!isMuted()} onClick={() => { setMuted(!isMuted()); force((n) => n + 1); }} aria-label={isMuted() ? 'Turn sound on' : 'Turn sound off'}>
             {isMuted() ? '🔇' : '🔊'}
+          </button>
+          <button
+            class={`btn small ${isMusicOn() ? 'on' : ''}`}
+            aria-pressed={isMusicOn()}
+            onClick={() => {
+              setMusic(!isMusicOn());
+              localStorage.setItem('plt.music', isMusicOn() ? '1' : '0');
+              force((n) => n + 1);
+            }}
+            aria-label={isMusicOn() ? 'Turn music off' : 'Turn music on'}
+            data-testid="music"
+          >
+            ♪
           </button>
         </div>
       </div>

@@ -85,3 +85,99 @@ export function sfx(name: Sfx): void {
       break;
   }
 }
+
+// ---------------------------------------------------------------- music
+// A small generative soundtrack: slow four-chord pads with a sparse pentatonic melody on
+// top, all from oscillators. Original, endless and tiny. Off by default (browsers block
+// audio until the player interacts); the player switches it on from the top bar.
+
+const CHORDS: number[][] = [
+  [220.0, 261.63, 329.63, 392.0], // A minor 7
+  [174.61, 220.0, 261.63, 329.63], // F major 7
+  [130.81, 196.0, 246.94, 329.63], // C major 7
+  [196.0, 246.94, 293.66, 329.63], // G 6
+];
+const MELODY = [440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
+const BAR_SECONDS = 4.8;
+
+let musicOn = false;
+let musicTimer = 0;
+let musicBar = 0;
+let musicGain: GainNode | null = null;
+
+export function isMusicOn(): boolean {
+  return musicOn;
+}
+
+function scheduleBar(ac: AudioContext, out: GainNode, when: number, bar: number): void {
+  const chord = CHORDS[bar % CHORDS.length]!;
+  for (const f of chord) {
+    for (const detune of [-5, 5]) {
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = f;
+      osc.detune.value = detune;
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(0.035, when + 1.6);
+      g.gain.linearRampToValueAtTime(0.0001, when + BAR_SECONDS + 1.2);
+      osc.connect(g).connect(out);
+      osc.start(when);
+      osc.stop(when + BAR_SECONDS + 1.4);
+    }
+  }
+  // Sparse melody: two or three soft notes a bar, chosen by a tiny deterministic pattern.
+  const steps = [0, 3, 5, 6];
+  for (const step of steps) {
+    const pick = (bar * 7 + step * 3) % 11;
+    if (pick > 6) continue;
+    const f = MELODY[pick % MELODY.length]!;
+    const t = when + (step * BAR_SECONDS) / 8;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    osc.connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + 1.5);
+  }
+}
+
+export function setMusic(on: boolean): void {
+  if (on === musicOn) return;
+  musicOn = on;
+  if (!on) {
+    window.clearInterval(musicTimer);
+    if (musicGain && ctx) musicGain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+    musicGain = null;
+    return;
+  }
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
+  } catch {
+    musicOn = false;
+    return;
+  }
+  const ac = ctx;
+  const out = ac.createGain();
+  const filter = ac.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 1800;
+  out.gain.value = 0.9 * volume;
+  out.connect(filter).connect(ac.destination);
+  musicGain = out;
+  let next = ac.currentTime + 0.1;
+  const pump = () => {
+    // Keep two bars scheduled ahead of the clock.
+    while (next < ac.currentTime + BAR_SECONDS * 2) {
+      scheduleBar(ac, out, next, musicBar++);
+      next += BAR_SECONDS;
+    }
+  };
+  pump();
+  musicTimer = window.setInterval(pump, 1000);
+}
