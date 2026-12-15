@@ -95,7 +95,7 @@ describe('handleMarketRequest without keys: everything is the seeded baseline', 
       expect(res.headers.get('cache-control'), url).toMatch(url.includes('health') ? /^no-store$/ : /^public, s-maxage=\d+, stale-while-revalidate=\d+$/);
     }
     // No key, no keyed upstream request. Keyless sources (CAISO, Vast.ai GPU prices) may still be called.
-    expect(upstreamCalls.calls.filter((c) => !/caiso|vast/.test(String(c.url ?? c)))).toHaveLength(0);
+    expect(upstreamCalls.calls.filter((c) => !/caiso|vast|www\.ercot\.com/.test(String(c.url ?? c)))).toHaveLength(0);
   });
 
   it('health reports provider configuration, never keys', async () => {
@@ -115,8 +115,11 @@ describe('handleMarketRequest without keys: everything is the seeded baseline', 
     expect(retail.res.headers.get('cache-control')).toBe(CACHE(86400));
     expect(point((await get('/api/market/retail?region=texas')).body).value).toBe(texas.market.retailIndustrialCents); // sector defaults to industrial
 
-    const wholesale = await get('/api/market/wholesale?region=texas');
-    expect(wholesale.body).toMatchObject({ value: texas.market.wholesaleUsdMWh, unit: '$/MWh', isLive: false });
+    // Virginia (PJM) has no keyless wholesale source, so it shows the seeded value with the normal TTL.
+    // (Texas would try ERCOT's public page first.)
+    const nova = regionsJson.regions.find((r) => r.id === 'nova')!;
+    const wholesale = await get('/api/market/wholesale?region=nova');
+    expect(wholesale.body).toMatchObject({ value: nova.market.wholesaleUsdMWh, unit: '$/MWh', isLive: false });
     expect(wholesale.res.headers.get('cache-control')).toBe(CACHE(600));
     expect(point((await get('/api/market/wholesale?region=arizona')).body).note).toBe('no ISO in this region: simulated hub proxy');
 

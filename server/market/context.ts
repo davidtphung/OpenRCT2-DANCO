@@ -14,6 +14,7 @@ import { EIA_API, EIAProvider } from './providers/eia.js';
 import { ERCOT_API, ErcotProvider } from './providers/ercot.js';
 import { FRED_API, FredProvider } from './providers/fred.js';
 import { VastProvider } from './providers/vast.js';
+import { ErcotPublicProvider } from './providers/ercotPublic.js';
 import { PJM_API, PjmProvider } from './providers/pjm.js';
 import { SeededProvider } from './providers/seeded.js';
 import { loadSeedData } from './seedData.js';
@@ -93,6 +94,8 @@ function build(env: Env, deps: MarketDeps): MarketContext {
     new CaisoProvider(providerDeps),
     new VastProvider(providerDeps),
     new ErcotProvider(providerDeps, ercot),
+    // Keyless fallback for Texas when the ERCOT Public API keys are not set.
+    new ErcotPublicProvider(providerDeps),
     new PjmProvider(providerDeps, pjmKey),
   ];
   const seeded = new SeededProvider(seed);

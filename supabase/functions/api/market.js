@@ -2214,6 +2214,63 @@ var VastProvider = class extends BaseProvider {
   }
 };
 
+// server/market/providers/ercotPublic.ts
+var ERCOT_PUBLIC = {
+  pageUrl: "https://www.ercot.com/content/cdr/html/real_time_spp.html",
+  timeZone: "America/Chicago"
+};
+var strip = (s) => s.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim();
+function parseErcotPublic(html, point) {
+  const headers = [...html.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => strip(m[1] ?? ""));
+  const col = headers.indexOf(point);
+  const dayCol = headers.indexOf("Oper Day");
+  const endCol = headers.indexOf("Interval Ending");
+  if (col < 0 || dayCol < 0 || endCol < 0) return [];
+  const out = [];
+  for (const row of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const cells = [...(row[1] ?? "").matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => strip(m[1] ?? ""));
+    if (cells.length <= col) continue;
+    const day = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(cells[dayCol] ?? "");
+    const end = /^(\d{2})(\d{2})$/.exec(cells[endCol] ?? "");
+    const price = Number(cells[col]);
+    if (!day || !end || !Number.isFinite(price)) continue;
+    const [, mm, dd, yyyy] = day;
+    const ms = zonedTimeToUtcMs(ERCOT_PUBLIC.timeZone, Number(yyyy), Number(mm), Number(dd), Number(end[1]), Number(end[2]));
+    out.push({ ms, price });
+  }
+  return out.sort((a, b) => a.ms - b.ms);
+}
+var ErcotPublicProvider = class extends BaseProvider {
+  id = "ercot-public";
+  async getWholesalePrice(region) {
+    const intervals = await this.intervals(region);
+    const latest = intervals[intervals.length - 1];
+    return { ...this.meta(region), value: latest.price, asOf: new Date(latest.ms).toISOString() };
+  }
+  async getHistory(req) {
+    throw this.unavailable("unsupported", `ERCOT's public page has today only (${req.id})`);
+  }
+  meta(region) {
+    return {
+      unit: "$/MWh",
+      source: `ERCOT real-time settlement point price (${region.isoZone}, public display)`,
+      sourceUrl: ERCOT_PUBLIC.pageUrl,
+      isLive: true,
+      isStale: false,
+      note: "15-minute real-time price at the hub"
+    };
+  }
+  intervals(region) {
+    if (region.iso !== "ERCOT") throw this.unavailable("unsupported", "not an ERCOT region");
+    return this.memo.get(`spp:${region.isoZone}`, async () => {
+      const bytes = await requestBytes(this.id, this.http, ERCOT_PUBLIC.pageUrl, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; PoweredLandTycoon/0.1)" } });
+      const rows = parseErcotPublic(new TextDecoder().decode(bytes), region.isoZone);
+      if (rows.length === 0) throw this.unavailable("malformed", `no ${region.isoZone} prices on the page`);
+      return rows;
+    });
+  }
+};
+
 // server/market/providers/pjm.ts
 var PJM_API = {
   docsUrl: "https://www.pjm.com/-/media/etools/data-miner-2/data-miner-2-api-guide.ashx",
@@ -2422,6 +2479,8 @@ function build(env, deps) {
     new CaisoProvider(providerDeps),
     new VastProvider(providerDeps),
     new ErcotProvider(providerDeps, ercot),
+    // Keyless fallback for Texas when the ERCOT Public API keys are not set.
+    new ErcotPublicProvider(providerDeps),
     new PjmProvider(providerDeps, pjmKey)
   ];
   const seeded2 = new SeededProvider(seed);
