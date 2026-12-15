@@ -99,6 +99,7 @@ tests/, e2e/     Vitest and Playwright
 | | |
 |---|---|
 | `docs/PRD.md` | Product requirements and status |
+| `docs/LANGUAGE.md` | The shared vocabulary for game, Chief of Staff, codex and marketing |
 | `docs/DESIGN.md`, `docs/ROADMAP.md` | Design thesis, systems, milestones |
 | `docs/ARCHITECTURE.md` | Engine structure |
 | `docs/MARKET_DATA.md`, `docs/DATA_SOURCES.md`, `docs/SOURCES.md` | Data sources and honesty rules |
