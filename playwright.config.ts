@@ -9,5 +9,5 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4173', viewport: { width: 1366, height: 820 }, trace: 'off' },
   // The smoke test runs the demo sign-in, so blank out the hosted Supabase settings from .env.production
   // (variables already set when Vite starts take priority over .env files).
-  webServer: { command: 'npm run build && npm run preview', url: 'http://localhost:4173', reuseExistingServer: false, timeout: 180_000, env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' } },
+  webServer: { command: 'npm run build && npm run preview', url: 'http://localhost:4173', reuseExistingServer: false, timeout: 180_000, env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', VITE_MARKET_API_BASE: '' } },
 });

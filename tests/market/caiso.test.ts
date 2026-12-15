@@ -25,7 +25,7 @@ describe('CaisoProvider', () => {
     expect(calls).toHaveLength(1);
     const { url, method, headers } = calls[0]!;
     expect(method).toBe('GET');
-    expect(url.protocol).toBe('http:');
+    expect(url.protocol).toBe('https:');
     expect(url.host).toBe('oasis.caiso.com');
     expect(url.pathname).toBe('/oasisapi/SingleZip');
     expect(Object.fromEntries(url.searchParams)).toEqual({

@@ -121,7 +121,7 @@ export async function fetchSnapshot(
   const fetchFn = opts?.fetch ?? globalThis.fetch;
   if (typeof fetchFn !== 'function') return offline('fetch is not available');
   const timeoutMs = opts?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const url = `${(opts?.baseUrl ?? '').replace(/\/+$/, '')}${SNAPSHOT_PATH}?region=${encodeURIComponent(regionId)}`;
+  const url = `${(opts?.baseUrl ?? defaultMarketBase()).replace(/\/+$/, '')}${SNAPSHOT_PATH}?region=${encodeURIComponent(regionId)}`;
 
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -168,4 +168,14 @@ export function snapshotBadge(s: MarketSnapshot): Badge {
   if (!points.some((p) => p.isLive)) return 'OFFLINE';
   if (badgeOf(s.wholesale) === 'LIVE' || badgeOf(s.retailIndustrial) === 'LIVE') return 'LIVE';
   return 'DELAYED';
+}
+
+/**
+ * Where the market backend lives. Empty means the same site (/api/market on Vercel, Cloudflare or the
+ * dev server). Static hosting such as GitHub Pages sets VITE_MARKET_API_BASE to the Supabase Edge
+ * Function root, for example https://<project>.supabase.co/functions/v1.
+ */
+export function defaultMarketBase(): string {
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+  return env?.VITE_MARKET_API_BASE?.trim() ?? '';
 }

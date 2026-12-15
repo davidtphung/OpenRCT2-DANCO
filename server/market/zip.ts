@@ -3,6 +3,7 @@
 // Supports the stored (0) and deflate (8) methods via node:zlib. Not supported, by design:
 // encryption, ZIP64, multi-disk archives. No dependency.
 
+import { Buffer } from 'node:buffer';
 import { inflateRawSync } from 'node:zlib';
 
 const LOCAL_HEADER_SIG = 0x04034b50;

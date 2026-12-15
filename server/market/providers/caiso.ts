@@ -22,8 +22,8 @@ import { BaseProvider } from './base.js';
 export const CAISO_API = {
   docsUrl: 'https://www.caiso.com/Documents/OASIS-InterfaceSpecification_v5_1_1Clean_Fall2017Release.pdf',
   portalUrl: 'http://oasis.caiso.com/',
-  /** Plain http as documented. First live run: check whether https://oasis.caiso.com answers too and prefer it. */
-  endpoint: 'http://oasis.caiso.com/oasisapi/SingleZip',
+  /** Verified live 2026-12-15: https answers with the ZIP; plain http does not. */
+  endpoint: 'https://oasis.caiso.com/oasisapi/SingleZip',
   queryName: 'PRC_LMP',
   marketRunId: 'DAM',
   version: '12',
