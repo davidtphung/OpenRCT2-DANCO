@@ -3,7 +3,7 @@
 // - The page itself is fetched from the network first, revalidated (so updates arrive), falling back to cache.
 // - Hashed assets are served from cache once fetched.
 // - /api/ requests are never cached here: the game already falls back to seed data when offline.
-const CACHE = 'powered-land-v5';
+const CACHE = 'powered-land-v6';
 const SHELL = ['./', './index.html', './favicon-64.png', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
