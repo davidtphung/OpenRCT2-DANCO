@@ -1,9 +1,9 @@
 // Copyright (c) 2026 David T Phung (NLT143 RESEARCH). All rights reserved.
 // Service worker: makes the game installable and playable offline.
 // - The page itself is fetched from the network first, revalidated (so updates arrive), falling back to cache.
-// - Hashed assets are served from cache once fetched.
+// - Hashed assets and fingerprinted pictures are served from cache once fetched, with no request.
 // - /api/ requests are never cached here: the game already falls back to seed data when offline.
-const CACHE = 'powered-land-v6';
+const CACHE = 'powered-land-v7';
 const SHELL = ['./', './index.html', './favicon-64.png', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -56,15 +56,18 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(req, { cache: 'no-cache' }).then(save).catch(() => caches.match(req, { ignoreVary: true }).then((hit) => hit || Response.error())));
     return;
   }
-  // Hashed build files never change: cache first. Art and music keep their names when they are
-  // improved, so they are served from cache and refreshed in the background for the next visit.
-  const hashed = url.pathname.includes('/assets/');
+  // Files whose address changes whenever their content does (hashed build files, and pictures
+  // requested with ?v=<fingerprint>) never change: once cached they are served with no network
+  // request at all. Other art and music keep their names when they are improved, so they are
+  // served from cache and refreshed in the background for the next visit.
+  const fixed = url.pathname.includes('/assets/') || url.searchParams.has('v');
   event.respondWith(
     // ignoreVary: scripts are requested with an Origin header, the precache copy without one.
     caches.match(req, { ignoreVary: true }).then((hit) => {
+      if (hit && fixed) return hit;
       const net = fetch(req).then(save);
       if (hit) {
-        if (!hashed) net.catch(() => undefined);
+        net.catch(() => undefined);
         return hit;
       }
       return net;

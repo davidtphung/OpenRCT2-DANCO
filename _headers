@@ -8,5 +8,8 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+# Building and scenery pictures are requested with ?v=<fingerprint>, so each address never changes content.
+/sprites/*
+  Cache-Control: public, max-age=31536000, immutable
 /music/*
   Cache-Control: public, max-age=604800
