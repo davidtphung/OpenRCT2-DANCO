@@ -3,7 +3,7 @@
 // - The page itself is fetched from the network first, revalidated (so updates arrive), falling back to cache.
 // - Hashed assets and fingerprinted pictures are served from cache once fetched, with no request.
 // - /api/ requests are never cached here: the game already falls back to seed data when offline.
-const CACHE = 'powered-land-v7';
+const CACHE = 'powered-land-v8';
 const SHELL = ['./', './index.html', './favicon-64.png', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -83,7 +83,13 @@ self.addEventListener('message', (event) => {
       Promise.all(
         data.urls
           .filter((u) => typeof u === 'string' && u.startsWith(self.location.origin))
-          .map((u) => cache.add(u).catch(() => undefined)),
+          // The list is sent more than once (again when the game code has loaded): keep what is already held.
+          .map((u) =>
+            cache
+              .match(u, { ignoreVary: true })
+              .then((hit) => hit || cache.add(u))
+              .catch(() => undefined),
+          ),
       ),
     ),
   );
